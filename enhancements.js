@@ -3,18 +3,20 @@ chnMode='annual';
 let availabilityAllYears=false;
 let c2Display='C2';
 let annualAxisCut=false;
+let annualPlanRows=[];
+function applyAnnualPlanRows(rows){annualPlanRows=Array.isArray(rows)?rows:[];if(['chn','c2'].includes(section))render()}
 const maintenanceSources={
  'CHN-C21':{id:'libfile_e8e4ced717d081918e8353a3bd9ebb37',name:'EGATIF · GT21 LTSA Performance',years:{2021:'2nd MO',2022:'7th CI',2023:'8th CI',2024:'9th CI',2025:'3rd MO'}},
  'CHN-C22':{id:'libfile_957b52fb58908191b8c87c969bd581a4',name:'EGATIF · GT22 LTSA Performance',years:{2021:'2nd MO',2022:'7th CI',2023:'8th CI',2024:'9th CI',2026:'3rd MO / Retest (ปีทดสอบ)'}}
 };
 function maintenanceFor(unit,year){
+ const plan=annualPlanRows.find(r=>r.unit===unit&&String(r.year)===String(year));
+ if(plan?.scope)return [{label:plan.scope,source:'CAH DB · Summary_ContractPlan · ประวัติงานรายปี',id:plan.source_id}];
  const source=maintenanceSources[unit],confirmed=source?.years[year];
- const jobs=[...new Set(annualEvents(unit,year).filter(e=>eventKind(e)==='plan').flatMap(e=>[...e.description.matchAll(/\b(?:CI|MO)\b/gi)].map(m=>m[0].toUpperCase())))];
- const result=[];
- if(confirmed)result.push({label:confirmed,source:source.name,id:source.id});
- if(jobs.length)result.push({label:jobs.join(' + ')+' (Event)',source:'CHN Events · ปีตามช่วงเหตุการณ์'});
- if(+year===2026&&source)result.push({label:'แผน CI + SVT + Hydro · 9 วัน',source:'EGATIF · แผนซ่อมบำรุง 2569–2582',id:'libfile_7dfe187e70d4819180e4af749ce0935b'});
- return result;
+ const text=annualEvents(unit,year).filter(e=>eventKind(e)==='plan').map(e=>e.description).join(' ');
+ const labels=[];if(/\bCI\b|Combustion Inspection/i.test(text))labels.push('CI');if(/Major Overhaul|Major Inspection/i.test(text))labels.push('MO');if(/\bSVT\b|Safety valve/i.test(text))labels.push('SVT');if(/Hydrostatic|\bHydro\b/i.test(text))labels.push('Hydrostatic Test');if(/DCIS|DCIS Upgrade/i.test(text))labels.push('DCIS Upgrade');if(/Warranty/i.test(text))labels.push('Warranty');if(/Performance Test|LTSA Test|Retest/i.test(text))labels.push('Performance Test');
+ if(labels.length)return [{label:labels.join(' + ')+' (Event)',source:'CHN Events · ข้อความเหตุการณ์ในปี'}];
+ return confirmed?[{label:confirmed,source:source.name,id:source.id}]:[];
 }
 function maintenanceLine(){ /* Maintenance is shown inside the annual charts. */ }
 function annualChartScale(rows,cut){
@@ -24,12 +26,12 @@ function annualChartScale(rows,cut){
  return {min,max};
 }
 function annualOutagePlan(r){
- if(!r)return {ph:null,uh:null,po:null,uo:null};
+ if(!r)return {ph:null,uh:null,po:null,uo:null,status:'MISSING',basis:'ไม่มีข้อมูล'};
  const year=Number(r.year),ph=(year%4===0&&(year%100!==0||year%400===0)?366:365)*24;
- const uh=Number.isFinite(r.cah)?ph-r.cah:null;
- // Only use a separately identified POH plan; CAH determines total UH, not its split.
- const po=Number.isFinite(r.contractPo)?r.contractPo:Number.isFinite(r.planPo)?r.planPo:(year===2026&&['CHN-C21','CHN-C22'].includes(r.unit)?9*24:null);
- return {ph,uh,po,uo:uh!==null&&po!==null?uh-po:null};
+ const plan=annualPlanRows.find(p=>p.unit===r.unit&&Number(p.year)===year),matches=plan&&Number.isFinite(plan.cah)&&Math.abs(plan.cah-r.cah)<.001;
+ const partial=matches&&plan.status==='PARTIAL',uh=!partial&&Number.isFinite(r.cah)?ph-r.cah:null;
+ const explicit=Number.isFinite(r.contractPo),po=partial?null:explicit?r.contractPo:matches&&Number.isFinite(plan.po)?plan.po:null;
+ return {ph,uh,po,uo:uh!==null&&po!==null?uh-po:null,status:explicit?'DOCUMENT':matches?plan.status||'DOCUMENT':'MISSING',basis:explicit?'POH ตามสัญญาที่ระบุ':matches?plan.basis||'Table I ตาม CAH DB':'ยังไม่มี POH แผนที่ตรงกับ Unit / ปี / CAH',source:matches?plan.source_id:null};
 }
 function availabilityBars(host,units,years){
  const panel=annualPanel('AAH / PO / UO จริง และเป้าหมาย CAH รายปี'),ordered=[...new Set(years)].sort((a,b)=>+a-+b);
@@ -71,24 +73,25 @@ function availabilityBars(host,units,years){
  const numeric=r=>r!=null&&Number.isFinite(r);
  const contractPO=r=>annualOutagePlan(r).po;
  const valueOf=(r,key)=>{if(!r)return null;if(['ph','uhPlan','uoPlan'].includes(key)){const p=annualOutagePlan(r);return key==='ph'?p.ph:key==='uhPlan'?p.uh:p.uo}if(key==='excessUo'){const p=annualOutagePlan(r);return numeric(r.up)&&p.uo!==null?Math.max(0,r.up-p.uo):null}if(key==='gap')return r.valid&&numeric(r.aah)&&numeric(r.cah)?Math.max(0,r.cah-r.aah):null;if(key==='contractPo')return contractPO(r);if(key==='excessPo'){const target=contractPO(r);return numeric(r.po)&&target!==null?Math.max(0,r.po-target):null}return r[key]};
- [['PH (ชม./ปี)','ph'],['CAH','cah'],['UH แผนรวม','uhPlan'],['AAH','aah'],['POH จริง','po'],['UOH','up'],['ครบ/ไม่ครบ CAH','status'],['ขาด CAH (ชม.)','gap'],['Scope งาน','scope'],['POH แผน','contractPo'],['UOH แผน','uoPlan'],['POH เกินแผน?','poStatus'],['POH เกิน (ชม.)','excessPo'],['UOH เกิน (ชม.)','excessUo']].forEach(([label,key])=>{
+ [['PH (ชม./ปี)','ph'],['CAH','cah'],['UH แผนรวม','uhPlan'],['AAH','aah'],['POH จริง','po'],['UOH','up'],['ครบ/ไม่ครบ CAH','status'],['ขาด CAH (ชม.)','gap'],['Scope งาน','scope'],['POH แผน¹','contractPo'],['UOH แผน¹','uoPlan'],['ที่มาค่าแผน','planBasis'],['POH เกินแผน?','poStatus'],['POH เกิน (ชม.)','excessPo'],['UOH เกิน (ชม.)','excessUo']].forEach(([label,key])=>{
   const tr=element('tr'),heading=element('th',label);heading.setAttribute('scope','row');tr.append(heading);
   const vals=columns.map(c=>valueOf(c.r,key)).filter(numeric),min=vals.length?Math.min(...vals):0,max=vals.length?Math.max(...vals):0;
   columns.forEach(({r,year,unit})=>{
    let value='—',state='',number=null;
    if(key==='scope')value=maintenanceFor(unit,year).map(j=>j.label).join(' · ')||'ยังไม่ระบุ';
    else if(r){
-    if(key==='status'){if(!r.valid||!numeric(r.aah)||!numeric(r.cah))value='ไม่มีข้อมูล';else if(!r.final){value='ยังไม่ครบปี';state='partial'}else {const met=r.aah>=r.cah;value=met?'ครบ CAH':'ไม่ครบ CAH';state=met?'met':'unmet'}}
-    else if(key==='poStatus'){const target=contractPO(r);if(target===null)value='—';else if(!numeric(r.po))value='ไม่มีข้อมูล';else {const over=r.po>target;value=over?'เกิน':r.final?'ไม่เกิน':'ยังไม่เกิน (สะสม)';state=over?'unmet':r.final?'met':'partial'}}
+    if(key==='planBasis'){const p=annualOutagePlan(r);value=p.status==='DOCUMENT'?'ตารางเอกสาร':p.status==='REFERENCE_DERIVED'?'คำนวณเทียบฐาน¹':p.status==='PARTIAL'?'ปี COD ไม่เต็มปี':'ยังไม่มีค่าแยก';}
+    else if(key==='status'){if(!r.valid||!numeric(r.aah)||!numeric(r.cah))value='ไม่มีข้อมูล';else if(!r.final){value='ยังไม่ครบปี';state='partial'}else {const met=r.aah>=r.cah;value=met?'ครบ CAH':'ไม่ครบ CAH';state=met?'met':'unmet'}}
+    else if(key==='poStatus'){const target=contractPO(r);if(target===null)value='—';else if(!numeric(r.po))value='ไม่มีข้อมูล';else {const over=r.po>target,derived=annualOutagePlan(r).status==='REFERENCE_DERIVED';value=over?(derived?'เกินฐานแผน¹':'เกินแผน'):r.final?(derived?'ไม่เกินฐานแผน¹':'ไม่เกินแผน'):'ยังไม่เกิน (สะสม)';state=over?'unmet':r.final?'met':'partial'}}
     else {number=valueOf(r,key);value=number===null?'—':f(number,2)}
    }
-   const td=element('td',value,state);td.title=unit+' · '+year+(r&&!r.final?' · สะสม '+r.months+'/12 เดือน':'');if(['contractPo','uoPlan','excessPo','poStatus','excessUo'].includes(key))td.title+=' · '+(numeric(r?.contractPo)||numeric(r?.planPo)?'POH จากข้อมูลแผน':+year===2026&&['CHN-C21','CHN-C22'].includes(unit)?'POH จากแผน CI + SVT + Hydro 9 วัน = 216 ชั่วโมง':'CAH ระบุ UH รวม แต่ยังไม่ระบุการแบ่ง POH/UOH แผน');
+   const td=element('td',value,state);td.title=unit+' · '+year+(r&&!r.final?' · สะสม '+r.months+'/12 เดือน':'');if(['contractPo','uoPlan','excessPo','poStatus','excessUo','planBasis'].includes(key))td.title+=' · '+annualOutagePlan(r).basis;
    if(numeric(number)){const ratio=max>min?(number-min)/(max-min):max>0?.5:0,hue=['po','up','gap','excessPo','excessUo'].includes(key)?5:key==='contractPo'?38:205;td.style.backgroundColor='hsl('+hue+' 65% '+(97-ratio*22)+'%)';td.style.color=hue===5?'#762721':'#183f67';td.style.fontWeight=ratio>=.65?'700':'500';td.title+=' · สีเทียบค่าต่ำสุด–สูงสุดในแถวเดียวกัน'}
    tr.append(td);
   });tr.append(element('td',''));body.append(tr);
  });table.append(body);frame.append(table);
  const legend=element('div',undefined,'legend');[['AAH','#418bb4'],['Planned Outage','#d3a34b'],['Unplanned Outage','#ce6062'],['CAH (เส้นประ)','#152b42']].forEach(([name,color])=>{const item=element('span','● '+name);item.style.color=color;legend.append(item)});
- panel.append(frame,legend,element('p','Heat map เทียบค่าในแถวเดียวกัน: สีเข้ม = ค่าสูง · ขาด CAH = max(CAH − AAH, 0) ปีไม่ครบเป็นยอดสะสม · PH = วันในปี × 24 · UH แผนรวม = PH − CAH · UOH แผน = UH แผนรวม − POH แผน · C21/C22 ปี 2026 ใช้แผน 9 วัน = 216 ชม. · — หมายถึงยังไม่มี POH แผนแยกรายปี จึงแยก UOH แผนไม่ได้ · ชั่วโมงเกิน = max(จริง − แผน, 0) · Scope งานจาก EGATIF / Event · เส้นประ = CAH','note'));host.append(panel);
+ panel.append(frame,legend,element('p','Heat map เทียบค่าในแถวเดียวกัน: สีเข้ม = ค่าสูง · ขาด CAH = max(CAH − AAH, 0) ปีไม่ครบเป็นยอดสะสม · PH = วันในปี × 24 · UH แผนรวม = PH − CAH · UOH แผน = UH แผนรวม − POH แผน · ¹ ตารางแยกค่าเอกสารกับค่าคำนวณเทียบฐานไว้อย่างชัดเจน · PH และ CAH ระบุ UH รวม การแยก POH/UOH ใช้ตารางอ้างอิงเพิ่มเติม (ฐาน UOH 184 หรือ 187 ชม.ตามรูปแบบ) · ค่าเทียบฐานไม่ใช่ข้อสรุป Settlement · ปี COD ไม่เทียบแผนปีเต็ม · แผนซ่อมปฏิบัติงาน 9 วันแยกจาก POH ตามตารางสัญญา · ชั่วโมงเกิน = max(จริง − แผน, 0) · Scope งานจาก EGATIF / Event · เส้นประ = CAH','note'));host.append(panel);
 }
 const annualBeforeMaintenance=renderCHNAnnual;
 renderCHNAnnual=function(host,rows){annualBeforeMaintenance(host,rows);const r=rows.find(r=>r.year===chnYear)||rows.at(-1);if(r)maintenanceLine(host,eventUnit,r.year)};
