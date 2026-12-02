@@ -2,7 +2,7 @@
 let summaryCAHData=null,summaryCAHLoading=null,summaryCAHError='',summaryCAHUnit='C2',summaryCAHTopic='ภาพรวม',summaryCAHSearch='',summaryCAHPage=0;
 const SUMMARY_CAH_SHEETS={sources:26000301,sections:26000302,annual:26000303,contract:26000304,maintenance:26000305,inventory:26000306};
 const summaryCAHArchiveCache=new Map();let summaryCAHArchiveId='',summaryCAHArchivePage=0,summaryCAHArchiveBusy=false,summaryCAHArchiveError='';
-function clearSummaryCAH(){summaryCAHData=null;summaryCAHError='';summaryCAHArchiveCache.clear()}
+function clearSummaryCAH(){if(typeof annualPlanRows!=='undefined')annualPlanRows=[];summaryCAHData=null;summaryCAHError='';summaryCAHArchiveCache.clear()}
 async function loadSummaryCAH(force=false){
  if(summaryCAHLoading)return summaryCAHLoading;
  if(summaryCAHData&&!force)return summaryCAHData;
@@ -16,7 +16,7 @@ async function loadSummaryCAH(force=false){
    const headers=json.table.cols.map(c=>c.label);
    return [key,json.table.rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,row.c[i]?.v??null])))];
   }));
-  summaryCAHData=Object.fromEntries(result);summaryCAHData.loaded=new Date();
+  summaryCAHData=Object.fromEntries(result);summaryCAHData.loaded=new Date();if(typeof applyAnnualPlanRows==='function')applyAnnualPlanRows(summaryCAHData.contract);
   if(section==='summary')renderSummaryCAH();else if(section==='cah-impact')renderCAHImpact();
   return summaryCAHData;
  })().catch(error=>{summaryCAHError=error.message;if(section==='summary')renderSummaryCAH();else if(section==='cah-impact')renderCAHImpact();return null}).finally(()=>summaryCAHLoading=null);
@@ -68,7 +68,7 @@ function summaryCAHHistory(host){
  host.append(summaryCAHChart('Planned / Unplanned Outage รายปี (ชั่วโมง)',years,units.flatMap((unit,i)=>[{name:unit.replace('CHN-','')+' POH',color:i?'#e5bf73':'#d3a34b',values:years.map(year=>rows.find(r=>r.year===year&&r.unit===unit)?.po??null)},{name:unit.replace('CHN-','')+' UOH',color:i?'#e59a9b':'#ce6062',values:years.map(year=>rows.find(r=>r.year===year&&r.unit===unit)?.up??null)}])));
 }
 function summaryCAHPlan(host){
- const units=summaryCAHUnits(),plans=summaryCAHData.contract.filter(r=>units.includes(r.unit)),jobs=summaryCAHData.maintenance.filter(r=>units.includes(r.unit)),years=[...new Set(jobs.map(r=>String(r.year)))].sort();
+ const units=summaryCAHUnits(),plans=summaryCAHData.contract.filter(r=>units.includes(r.unit)&&Number(r.year)>=2027),jobs=summaryCAHData.maintenance.filter(r=>units.includes(r.unit)),years=[...new Set(jobs.map(r=>String(r.year)))].sort();
  host.append(element('p','แยก POH ตามสัญญา Table I Rev.02 กับแผนซ่อมล่าสุด · ปี ค.ศ.ของแผนสัญญาเป็นการจับคู่ตามลำดับ CY ต้องตรวจวันเริ่ม–สิ้นสุด Contract Year ก่อนใช้ Settlement · CY26 เป็นงวดไม่เต็มปี','summary-callout'));
  host.append(summaryCAHChart('แผนซ่อมล่าสุดรายปี (ชั่วโมง)',years,units.map((unit,i)=>({name:unit.replace('CHN-',''),color:i?'#9167b5':'#418bb4',values:years.map(year=>jobs.find(r=>String(r.year)===year&&r.unit===unit)?.hours??null)}))));
  const p=annualPanel('แผนซ่อมล่าสุดเทียบแผนสัญญา');p.append(summaryCAHTable(['ปี*','CY','หน่วย','Scope งาน','POH แผนซ่อม','POH สัญญา','แผนซ่อม − สัญญา','CAH สัญญา','APR1','APR2'],plans.map(r=>{const job=jobs.find(j=>j.unit===r.unit&&j.year===r.year);return [String(r.year),String(r.cy),r.unit.replace('CHN-',''),job?.job||'—',job?.hours??null,r.po,Number.isFinite(job?.hours)&&Number.isFinite(r.po)?job.hours-r.po:null,r.cah,r.apr1,r.apr2]}),{heat:true}),element('p','APR1/APR2: บาท/kW ตามเอกสาร · ช่องว่างไม่แทนศูนย์ · ผลบวกระยะเวลาสองหน่วยเป็นหน่วย-ชั่วโมง ไม่ใช่เวลาหยุดพร้อมกันทั้ง Block','note'));host.append(p);
