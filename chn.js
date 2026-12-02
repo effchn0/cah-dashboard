@@ -52,5 +52,4 @@ function renderCHNTop(host,r){
  else {const scroll=element('div',undefined,'tablewrap'),table=element('table',undefined,'chn-event-table'),thead=element('thead'),tr=element('tr');['อันดับ','หน่วย / ประเภท','เริ่ม–สิ้นสุด','เหตุการณ์','ชั่วโมงเหตุการณ์','MWh Loss'].forEach(h=>tr.append(element('th',h)));thead.append(tr);table.append(thead);const body=element('tbody'),maxHours=Math.max(0,...ranked.map(e=>e.hours??0)),maxLoss=Math.max(0,...ranked.map(e=>e.loss??0));ranked.forEach((e,i)=>{const row=element('tr');const hoursCell=element('td',f(e.hours,2),'numeric'),lossCell=element('td',f(e.loss,2),'numeric');applyEventHeat(hoursCell,e.hours,maxHours,'ชั่วโมงเหตุการณ์');applyEventHeat(lossCell,e.loss,maxLoss,'MWh Loss');row.append(element('td',String(i+1)),element('td',e.unit+' · '+e.type),element('td',chnTime(e.start)+' ถึง '+chnTime(e.end)),element('td',e.description),hoursCell,lossCell);body.append(row)});table.append(body);scroll.append(table);panel.append(scroll,element('p','Heatmap: สีเข้มคือค่าสูงในคอลัมน์เดียวกัน · ชั่วโมงใช้สีน้ำเงิน และ MWh Loss ใช้สีแดง','note'))}
  host.append(panel);
 }
-load();
-
+// Initial load is started by auth-client.js after a validated session.
