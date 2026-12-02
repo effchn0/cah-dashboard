@@ -33,36 +33,27 @@ function availabilityBars(host,units,years){
   units.forEach(unit=>{
    const card=element('div',undefined,'availability-unit'),r=rows.find(r=>r.unit===unit&&r.year===year);const jobs=maintenanceFor(unit,year).map(j=>j.label).join(' · ');card.append(element('h4',unit.replace('CHN-','')+(jobs?' · '+jobs:'')));
    if(!r){card.append(element('p','ไม่มีข้อมูล','empty'));pair.append(card);return}
-   const chartWidth=availabilityAllYears?700:(typeof innerWidth==='number'?Math.max(700,innerWidth-330):1400);
-   const svg=svgEl('svg',{viewBox:'0 0 '+chartWidth+' 180',role:'img','aria-label':unit+' ปี '+year+' แท่งสะสม AAH PO UO และเส้นเป้าหมาย CAH',class:'paired-year-chart'});
-   const left=12,w=chartWidth-24,y=40,height=34,scale=h=>h/max*w,total=(r.aah??0)+(r.po??0)+(r.up??0),series=[['AAH',r.aah,'#418bb4'],['PO',r.po,'#d3a34b'],['UO',r.up,'#ce6062']];
-   svg.append(svgEl('rect',{x:left,y,width:w,height,rx:5,fill:'#e5ebf2'}));
-   let offset=0;const labels=[];
-   series.forEach(([name,h,color],i)=>{
-    if(h===null){labels.push({name,h,color,center:left+w/2,width:0,i});return}
-    const width=scale(h),x=left+scale(offset),rect=svgEl('rect',{x,y,width,height,fill:color,'data-series':name});
-    rect.append(svgEl('title',{},name+' · '+annualNumber(h)));svg.append(rect);
-    labels.push({name,h,color,center:x+width/2,width,i});offset+=h;
-   });
-   let overflowRow=0;
-   labels.forEach(({name,h,color,center,width})=>{
-    const text=name+' '+(h===null?'ไม่มีข้อมูล':f(h/24,2)+' วัน · '+f(h,2)+' ชม.'),estimatedWidth=text.length*10+20;
-    if(h!==null&&width>=estimatedWidth){
-     svg.append(svgEl('text',{x:center,y:y+height/2+6,'text-anchor':'middle','font-size':17,'font-weight':650,fill:name==='PO'?'#302711':'white',class:'segment-label-inside'},text));
+   const svg=svgEl('svg',{viewBox:'0 0 520 400',role:'img','aria-label':unit+' ปี '+year+' กราฟแท่งสะสมแนวตั้ง AAH PO UO และเส้น CAH',class:'paired-year-chart vertical-year-chart'});
+   const x=90,w=220,bottom=260,plotHeight=220,scale=h=>h/max*plotHeight,series=[['AAH',r.aah,'#418bb4'],['PO',r.po,'#d3a34b'],['UO',r.up,'#ce6062']];
+   svg.append(svgEl('rect',{x,y:bottom-plotHeight,width:w,height:plotHeight,fill:'#e5ebf2'}));
+   let offset=0,overflowRow=0;
+   series.forEach(([name,h,color])=>{
+    const label=name+' '+(h===null?'ไม่มีข้อมูล':f(h/24,2)+' วัน · '+f(h,2)+' ชม.');
+    const height=h===null?0:scale(h),y=bottom-scale(offset)-height;
+    if(h!==null){const rect=svgEl('rect',{x,y,width:w,height,fill:color,'data-series':name});rect.append(svgEl('title',{},label));svg.append(rect);offset+=h}
+    if(h!==null&&height>=61){
+     [name,f(h/24,2)+' วัน',f(h,2)+' ชม.'].forEach((line,i)=>svg.append(svgEl('text',{x:x+w/2,y:y+height/2-17+i*20,'text-anchor':'middle','font-size':17,'font-weight':650,fill:name==='PO'?'#302711':'white',class:'segment-label-inside'},line)));
     }else{
-     const textX=Math.max(left+estimatedWidth/2,Math.min(left+w-estimatedWidth/2,center)),labelY=y+height+26+overflowRow++*28;
-     svg.append(svgEl('polyline',{points:center+','+(y+height)+' '+center+','+(labelY-20)+' '+textX+','+(labelY-20),fill:'none',stroke:color,'stroke-width':1.5,class:'segment-label-leader'}));
-     svg.append(svgEl('text',{x:textX,y:labelY,'text-anchor':'middle','font-size':17,'font-weight':650,fill:name==='PO'?'#805815':name==='UO'?'#a53e43':'#275e85',class:'segment-label-below'},text));
+     svg.append(svgEl('text',{x:x+w/2,y:bottom+30+overflowRow++*26,'text-anchor':'middle','font-size':16,'font-weight':650,fill:name==='PO'?'#805815':name==='UO'?'#a53e43':'#275e85',class:'segment-label-below'},label));
     }
    });
    if(r.cah!==null){
-    const cx=left+scale(r.cah),labelX=Math.max(150,Math.min(chartWidth-150,cx));
-    svg.append(svgEl('line',{x1:cx,x2:cx,y1:27,y2:82,stroke:'white','stroke-width':5,class:'cah-marker-halo'}));
-    const marker=svgEl('line',{x1:cx,x2:cx,y1:27,y2:82,stroke:'#152b42','stroke-width':2.5,'stroke-dasharray':'7 4',class:'cah-marker'});
-    marker.append(svgEl('title',{},'เป้าหมาย CAH '+annualNumber(r.cah)));svg.append(marker);
-    svg.append(svgEl('text',{x:labelX,y:18,'text-anchor':'middle','font-size':17,'font-weight':650,fill:'#152b42'},'CAH '+f(r.cah/24,2)+' วัน · '+f(r.cah,2)+' ชม.'));
+    const cy=bottom-scale(r.cah);
+    svg.append(svgEl('line',{x1:x-16,x2:490,y1:cy,y2:cy,stroke:'white','stroke-width':5,class:'cah-marker-halo'}));
+    const marker=svgEl('line',{x1:x-16,x2:490,y1:cy,y2:cy,stroke:'#152b42','stroke-width':2.5,'stroke-dasharray':'7 4',class:'cah-marker'});marker.append(svgEl('title',{},'CAH '+annualNumber(r.cah)));svg.append(marker);
+    ['CAH',f(r.cah/24,2)+' วัน',f(r.cah,2)+' ชม.'].forEach((line,i)=>svg.append(svgEl('text',{x:335,y:Math.max(20,cy-13)+i*20,'font-size':15,'font-weight':650,fill:'#152b42'},line)));
    }
-   svg.setAttribute('viewBox','0 0 '+chartWidth+' '+(88+overflowRow*28));
+   svg.setAttribute('viewBox','0 0 520 '+(bottom+Math.max(28,overflowRow*26+16)));
    card.append(svg);
    if(series.some(([,h])=>h===null))card.append(element('small','ข้อมูล AAH / PO / UO ไม่ครบ · ส่วนที่ไม่มีข้อมูลไม่แทนด้วยศูนย์','year-coverage'));
    if(!r.final)card.append(element('small','ข้อมูลสะสม '+r.months+'/12 เดือน','year-coverage'));
@@ -70,7 +61,7 @@ function availabilityBars(host,units,years){
   });
   group.append(pair);groups.append(group);
  });
- panel.append(groups,element('p','แท่งสะสม AAH → PO → UO ตามชั่วโมงจริง · เส้นประแนวตั้งคือเป้าหมาย CAH · ทุกหน่วยและทุกปีใช้สเกลเดียวกัน · ข้อความแสดงในช่วงแท่งของตนเอง หากพื้นที่ไม่พอจะแสดงใต้ช่วงแท่งนั้น · จำนวนวัน = ชั่วโมง ÷ 24','note'));host.append(panel);
+ panel.append(groups,element('p','แท่งแนวตั้งสะสม AAH → PO → UO จากล่างขึ้นบน ตามชั่วโมงจริง · เส้นประแนวนอนคือเป้าหมาย CAH · ทุกหน่วยและทุกปีใช้สเกลเดียวกัน · ข้อความแสดงในช่วงแท่งของตนเอง หากพื้นที่ไม่พอจะแสดงใต้ช่วงแท่งนั้น · จำนวนวัน = ชั่วโมง ÷ 24','note'));host.append(panel);
 }
 const annualBeforeMaintenance=renderCHNAnnual;
 renderCHNAnnual=function(host,rows){annualBeforeMaintenance(host,rows);const r=rows.find(r=>r.year===chnYear)||rows.at(-1);if(r)maintenanceLine(host,eventUnit,r.year)};
@@ -155,5 +146,6 @@ table .tag,table .kind-label{font-size:.72rem}
 `;
 sizing.textContent+=`.availability-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px 0}.availability-controls select{font:inherit;padding:7px 12px;border:1px solid #cbd7e5;border-radius:8px;background:white}.availability-all{display:flex;align-items:center;gap:8px;cursor:pointer}.availability-all input{width:19px;height:19px;accent-color:#418bb4}.paired-year-chart text{pointer-events:none}`;
 sizing.textContent+=`.availability-pair.availability-single-year{grid-template-columns:minmax(0,1fr);gap:14px}.availability-years{padding:12px;gap:12px}.availability-year{padding:12px}.availability-year>h3{margin-bottom:8px}.availability-unit h4{font-size:1rem;margin-bottom:2px}.availability-unit .year-coverage{display:block;font-size:.8rem}.availability-controls{padding-top:12px}.paired-year-chart{margin:0}`;
+sizing.textContent+=`.availability-pair.availability-single-year{grid-template-columns:repeat(2,minmax(0,1fr))}.vertical-year-chart{max-height:340px;width:100%;height:auto}@media(max-width:760px){.availability-pair.availability-single-year{grid-template-columns:1fr}}`;
 document.head.append(sizing);
 if(records.length)render();
