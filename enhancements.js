@@ -28,17 +28,17 @@ function availabilityBars(host,units,years){
  const rows=records.filter(r=>units.includes(r.unit)&&ordered.includes(r.year)),bounds=annualChartScale(rows,annualAxisCut);
  const controls=element('div',undefined,'availability-controls'),toggle=element('label',undefined,'availability-all'),box=element('input');box.type='checkbox';box.checked=annualAxisCut;box.setAttribute('aria-label','ตัดแกน Y เพื่อขยายช่วงบน');box.onchange=()=>{annualAxisCut=box.checked;render()};
  toggle.append(box,document.createTextNode('ตัดแกน Y เพื่อขยายช่วงบน'));controls.append(toggle,element('span',bounds.min?'แกน Y เริ่มที่ '+f(bounds.min,0)+' ชั่วโมง · ตัดช่วง 0–'+f(bounds.min,0)+' ชั่วโมง':'แสดงแกน Y เต็ม เริ่มที่ 0 ชั่วโมง','axis-range'));panel.append(controls);
- const slot=195,yearWidth=units.length*slot+24,left=92,bottom=430,plotHeight=320,chartWidth=left+18+ordered.length*yearWidth;
+ const left=76,bottom=430,plotHeight=320,chartWidth=Math.max(360,(host.clientWidth||1200)-26),yearWidth=(chartWidth-left-14)/Math.max(1,ordered.length),slot=(yearWidth-8)/units.length;
  const svg=svgEl('svg',{viewBox:'0 0 '+chartWidth+' 740',width:chartWidth,height:740,class:'continuous-years-chart',role:'img','aria-label':'แกน X ปี แกน Y ชั่วโมง · กราฟแท่งสะสม AAH PO UO และเป้าหมาย CAH'+(bounds.min?' ตัดแกนต่ำกว่า '+bounds.min+' ชั่วโมง':'')});
  const yHour=h=>bottom-(h-bounds.min)/(bounds.max-bounds.min)*plotHeight;
- ordered.forEach((year,yi)=>svg.append(svgEl('rect',{x:left+yi*yearWidth,y:0,width:yearWidth-8,height:730,rx:10,fill:yi%2?'#f1edfb':'#eaf4fc',class:'year-band'})));
+ ordered.forEach((year,yi)=>svg.append(svgEl('rect',{x:left+yi*yearWidth,y:0,width:yearWidth-3,height:730,rx:10,fill:yi%2?'#f1edfb':'#eaf4fc',class:'year-band'})));
  svg.append(svgEl('text',{x:12,y:95,'font-size':14,fill:'#34516c'},'ชั่วโมง'),svgEl('line',{x1:left-8,x2:left-8,y1:110,y2:bottom,stroke:'#52677d'}));
  for(let i=0;i<=5;i++){const h=bounds.min+(bounds.max-bounds.min)*i/5,y=yHour(h);svg.append(svgEl('line',{x1:left-8,x2:chartWidth-18,y1:y,y2:y,stroke:'#cbd7e5','stroke-dasharray':i?'3 4':'none'}),svgEl('text',{x:left-16,y:y+4,'text-anchor':'end','font-size':14,fill:'#52677d'},f(h,0)))}
  if(bounds.min)svg.append(svgEl('path',{d:'M '+(left-14)+' '+(bottom-9)+' l 12 6 m -12 0 l 12 6',fill:'none',stroke:'#182d43','stroke-width':2,class:'axis-break'}));
  ordered.forEach((year,yi)=>{
   const gx=left+yi*yearWidth;
   units.forEach((unit,ui)=>{
-   const cx=gx+12+slot*(ui+.5),w=130,x=cx-w/2,r=rows.find(r=>r.unit===unit&&r.year===year);
+   const cx=gx+4+slot*(ui+.5),w=Math.min(60,slot*.62),x=cx-w/2,r=rows.find(r=>r.unit===unit&&r.year===year);
    svg.append(svgEl('text',{x:cx,y:24,'text-anchor':'middle','font-size':19,'font-weight':700,fill:colors(unit)},unit.replace('CHN-','')));
    const job=maintenanceFor(unit,year).map(j=>j.label).join(' · '),words=job.match(/.{1,20}(?:\s|$)|.{1,20}/g)||[];
    words.slice(0,4).forEach((t,i)=>svg.append(svgEl('text',{x:cx,y:48+i*17,'text-anchor':'middle','font-size':14,fill:'#76582a'},t.trim())));
@@ -57,8 +57,9 @@ function availabilityBars(host,units,years){
    svg.append(svgEl('text',{x:cx,y:675,'text-anchor':'middle','font-size':14,fill:'#152b42'},'CAH '+f(r.cah,2)+' ชม.'));
    if(!r.final)svg.append(svgEl('text',{x:cx,y:650,'text-anchor':'middle','font-size':12,fill:'#64768b'},'สะสม '+r.months+'/12 เดือน'));
   });
-  svg.append(svgEl('text',{x:gx+(yearWidth-8)/2,y:715,'text-anchor':'middle','font-size':22,'font-weight':700,fill:'#182d43'},year));
+  svg.append(svgEl('text',{x:gx+(yearWidth-3)/2,y:715,'text-anchor':'middle','font-size':22,'font-weight':700,fill:'#182d43'},year));
  });
+ svg.querySelectorAll('text').forEach(label=>{const x=Number(label.getAttribute('x'));if(x<left)return;const yearLabel=Number(label.getAttribute('y'))===715,maxWidth=yearLabel?yearWidth-6:slot-6,font=Number(label.getAttribute('font-size')||14),estimate=(label.textContent||'').length*font*.62;if(estimate>maxWidth&&maxWidth>0){label.setAttribute('textLength',maxWidth);label.setAttribute('lengthAdjust','spacingAndGlyphs')}const tip=svgEl('title',{},label.textContent);label.append(tip)});
  const scroll=element('div',undefined,'continuous-years-scroll');scroll.append(svg);panel.append(scroll,element('p','แกน X = ปี · แกน Y = ชั่วโมง · C2 รวมแสดง C21 และ C22 คู่กันปีละ 2 แท่ง ส่วน C1 หรือหน่วยเดี่ยวปีละ 1 แท่ง · สะสม AAH → PO → UO · เส้นประ = CAH · เมื่อตัดแกน ความสูงแสดงเฉพาะช่วงที่เหลือ แต่ตัวเลขยังเป็นยอดจริงทั้งหมด','note'));host.append(panel);
 }
 const annualBeforeMaintenance=renderCHNAnnual;
@@ -160,5 +161,6 @@ sizing.textContent+=`.continuous-years-scroll{overflow-x:auto;padding:12px}.cont
 sizing.textContent+=`.c2-topic-grid.c2-only{grid-template-columns:minmax(0,1fr)}.c2-only .cards{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.c2-only .event-tools input{flex-basis:260px}`;
 sizing.textContent+=`.plant-unit-tabs{margin:4px 0 16px;display:flex;gap:10px;flex-wrap:wrap}.plant-unit-tabs button{padding:10px 20px;min-width:90px;font-size:1rem}.plant-unit-tabs button[aria-selected=true]{font-weight:700}`;
 sizing.textContent+=`.c2-topic-grid .card{padding:8px 11px;border-radius:10px}.c2-topic-grid .card strong{font-size:.95rem}.c2-topic-grid .card .annual-value{font-size:1.35rem;margin:2px 0;line-height:1.3}.c2-topic-grid .card small{font-size:.8rem}.c2-topic-grid .cards{gap:8px;margin-bottom:4px}.c2-topic-grid{padding:12px}.fit-event-table th,.fit-event-table th button{font-size:.68rem;line-height:1.3;padding:6px 3px}.axis-range{font-size:.85rem;color:#52677d}`;
+sizing.textContent+=`.continuous-years-scroll{overflow-x:hidden;padding:12px;width:100%;min-width:0}.continuous-years-chart{display:block;width:100%;max-width:100%;min-width:0!important;height:auto;max-height:none}`;
 document.head.append(sizing);
 if(records.length)render();
