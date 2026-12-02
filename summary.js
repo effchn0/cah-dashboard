@@ -160,6 +160,29 @@ const summaryCAHStyles=element('style');summaryCAHStyles.textContent=`
 `;document.head.append(summaryCAHStyles);
 renderSummaryCAH();
 
+/* Combine C21/C22 event tables already stored in Summary_Sections. */
+function summaryCAHImpactEventRows(pages){
+ const result=[];
+ pages.forEach(page=>{
+  const body=String(page.body||''),table=body.split(/(?:^|\n)Table:\s*\n/)[1]?.split(/\n(?:Chart \(|Speaker notes:)/)[0];
+  if(!table)return;
+  const cells=table.split('\t').map(cell=>cell.trim());
+  const unit=(page.title||'').match(/\bC2[12]\b/i)?.[0]?.toUpperCase()||'';
+  for(let i=4;i+3<cells.length;i+=4){
+   const meta=cells[i].split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const year=meta.map(x=>x.match(/\b20\d{2}\b/)?.[0]).find(Boolean);
+   const deficitRaw=meta.map(x=>x.match(/ขาด\s*([\d,]+(?:\.\d+)?)\s*ชม/)).find(Boolean)?.[1];
+   const deficit=deficitRaw?Number(deficitRaw.replace(/,/g,'')).toLocaleString('th-TH',{maximumFractionDigits:2}):'';
+   const events=cells[i+1].split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const codes=cells[i+2].split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const factors=cells[i+3].split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   if(!year)continue;
+   for(let j=0;j<Math.max(events.length,codes.length,factors.length);j++)
+    result.push([unit,year,deficit,events[j]||'',codes[j]||'',factors[j]||'']);
+  }
+ });
+ return result;
+}
 /* Six-page CAH Impact view: all report content comes from Summary_Sections in CAH DB. */
 function renderCAHImpact(){
  const host=$('chnPanel');
@@ -180,17 +203,34 @@ function renderCAHImpact(){
  host.append(hero);
  if(!sourceId||!pages.length){host.append(element('p','ไม่พบข้อมูล 6 หน้าใน Summary_Sections ของ CAH DB','summary-callout'));return}
  host.append(element('p','พบ '+pages.length+' / 6 หน้า · แหล่งข้อมูล: '+source.name+' · อัปเดตจากฐานข้อมูลเมื่อ '+(summaryCAHData.loaded?.toLocaleString('th-TH')||'—'),'note'));
- pages.forEach((page,index)=>{
+
+ const page1=pages.find(page=>Number(page.page)===1),page6=pages.find(page=>Number(page.page)===6);
+ const eventPages=pages.filter(page=>Number(page.page)>=2&&Number(page.page)<=5);
+ const renderPage=(page,index,label)=>{
   const card=element('section',undefined,'impact-page');
   const cap=element('div',undefined,'impact-page-cap');
-  cap.append(element('span','หน้า '+String(index+1).padStart(2,'0')+' / 06','impact-page-number'),element('h2',page.title||('CAH Impact · หน้า '+page.page)));
+  cap.append(element('span',label||('หน้า '+String(index).padStart(2,'0')+' / 06'),'impact-page-number'),element('h2',page.title||('CAH Impact · หน้า '+page.page)));
   card.append(cap);
   const content=element('div',undefined,'impact-page-content');
   summaryCAHSourcePage(content,page);
   const rendered=content.querySelector('.summary-source-page');
   if(rendered)rendered.open=true;
   card.append(content);host.append(card);
- });
+ };
+ if(page1)renderPage(page1,1);
+ if(eventPages.length){
+  const card=element('section',undefined,'impact-page');
+  const cap=element('div',undefined,'impact-page-cap');
+  cap.append(element('span','หน้า 02–05 / 06','impact-page-number'),element('h2','C21 / C22 · เหตุการณ์ในปีที่ CAH ไม่ครบ'));
+  card.append(cap);
+  const content=element('div',undefined,'impact-page-content');
+  const notes=[...new Set(eventPages.flatMap(page=>String(page.body||'').split(/(?:^|\n)Table:\s*\n/)[0].split(/\r?\n/).slice(3).map(line=>line.trim()).filter(line=>line&&!/^EGATIF\b/i.test(line)&&!/^\d+$/.test(line))))];
+  notes.forEach(note=>content.append(element('p',note,'summary-source-prose')));
+  const rows=summaryCAHImpactEventRows(eventPages);
+  content.append(summaryCAHTable(['หน่วย','ปี','ขาด CAH (ชม.)','เหตุการณ์เด่นและเลข NO','รหัส / ชั่วโมง','ปัจจัย'],rows,{heat:true}));
+  card.append(content);host.append(card);
+ }
+ if(page6)renderPage(page6,6);
 }
 const summaryCAHRenderForImpact=render;
 render=function(){if(section==='cah-impact'){renderCAHImpact();return}summaryCAHRenderForImpact()};
