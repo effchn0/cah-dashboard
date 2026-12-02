@@ -1,6 +1,6 @@
 /* Summary CAH: authenticated database-driven analyses and source pages. */
 let summaryCAHData=null,summaryCAHLoading=null,summaryCAHError='',summaryCAHUnit='C2',summaryCAHTopic='ภาพรวม',summaryCAHSearch='',summaryCAHPage=0;
-const SUMMARY_CAH_SHEETS={sources:26000301,sections:26000302,annual:26000303,contract:26000304,maintenance:26000305,inventory:26000306,archiveIndex:26000307};
+const SUMMARY_CAH_SHEETS={sources:26000301,sections:26000302,annual:26000303,contract:26000304,maintenance:26000305,inventory:26000306};
 const summaryCAHArchiveCache=new Map();let summaryCAHArchiveId='',summaryCAHArchivePage=0,summaryCAHArchiveBusy=false,summaryCAHArchiveError='';
 function clearSummaryCAH(){summaryCAHData=null;summaryCAHError='';summaryCAHArchiveCache.clear()}
 async function loadSummaryCAH(force=false){
@@ -17,9 +17,9 @@ async function loadSummaryCAH(force=false){
    return [key,json.table.rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,row.c[i]?.v??null])))];
   }));
   summaryCAHData=Object.fromEntries(result);summaryCAHData.loaded=new Date();
-  if(section==='summary')renderSummaryCAH();
+  if(section==='summary')renderSummaryCAH();else if(section==='cah-impact')renderCAHImpact();
   return summaryCAHData;
- })().catch(error=>{summaryCAHError=error.message;if(section==='summary')renderSummaryCAH();return null}).finally(()=>summaryCAHLoading=null);
+ })().catch(error=>{summaryCAHError=error.message;if(section==='summary')renderSummaryCAH();else if(section==='cah-impact')renderCAHImpact();return null}).finally(()=>summaryCAHLoading=null);
  return summaryCAHLoading;
 }
 function summaryCAHUnits(){return summaryCAHUnit==='C2'?['CHN-C21','CHN-C22']:[summaryCAHUnit]}
@@ -159,3 +159,57 @@ const summaryCAHStyles=element('style');summaryCAHStyles.textContent=`
 @media(max-width:760px){.summary-data-table{display:table!important}.summary-data-table thead{display:table-header-group!important}.summary-data-table tbody{display:table-row-group!important}.summary-data-table tr{display:table-row!important}.summary-data-table th,.summary-data-table td{display:table-cell!important;font-size:.65rem;padding:6px 3px}.summary-hero{padding:16px}.summary-kpi strong{font-size:1.5rem}}
 `;document.head.append(summaryCAHStyles);
 renderSummaryCAH();
+
+/* Six-page CAH Impact view: all report content comes from Summary_Sections in CAH DB. */
+function renderCAHImpact(){
+ const host=$('chnPanel');
+ host.replaceChildren();host.hidden=false;
+ $('standardAnalysis').hidden=true;$('eventPanel').hidden=true;$('unitTabs').hidden=true;document.querySelector('.filters').hidden=true;
+ $('title').textContent='CAH Annual Impact · C21 / C22';
+ $('intro').textContent='รายงานวิเคราะห์ 6 หน้าในรูปแบบเว็บ · แสดงจากข้อมูลที่จัดเก็บไว้ใน CAH DB';
+ if(!summaryCAHData){
+  host.append(element('p',summaryCAHError?'อ่าน CAH DB ไม่สำเร็จ: '+summaryCAHError:'กำลังอ่านข้อมูลรายงานจาก CAH DB…','summary-callout'));
+  if(summaryCAHError){const retry=element('button','ลองใหม่');retry.onclick=()=>loadSummaryCAH(true);host.append(retry)}
+  return;
+ }
+ const source=summaryCAHData.sources.find(s=>/CHN-C2_CAH_Annual_Impact/.test(s.name||''));
+ const sourceId=source?.source_id;
+ const pages=summaryCAHData.sections.filter(s=>s.source_id===sourceId&&Number(s.page)>=1&&Number(s.page)<=6).sort((a,b)=>Number(a.page)-Number(b.page));
+ const hero=element('div',undefined,'summary-hero impact-hero');
+ hero.append(element('small','CHANA POWER PLANT · CAH DATABASE'),element('h2','CAH Annual Impact'),element('p','เนื้อหา ตาราง และกราฟทั้ง 6 หน้าถูกแสดงจาก Summary_Sections ใน CAH DB'));
+ host.append(hero);
+ if(!sourceId||!pages.length){host.append(element('p','ไม่พบข้อมูล 6 หน้าใน Summary_Sections ของ CAH DB','summary-callout'));return}
+ host.append(element('p','พบ '+pages.length+' / 6 หน้า · แหล่งข้อมูล: '+source.name+' · อัปเดตจากฐานข้อมูลเมื่อ '+(summaryCAHData.loaded?.toLocaleString('th-TH')||'—'),'note'));
+ pages.forEach((page,index)=>{
+  const card=element('section',undefined,'impact-page');
+  const cap=element('div',undefined,'impact-page-cap');
+  cap.append(element('span','หน้า '+String(index+1).padStart(2,'0')+' / 06','impact-page-number'),element('h2',page.title||('CAH Impact · หน้า '+page.page)));
+  card.append(cap);
+  const content=element('div',undefined,'impact-page-content');
+  summaryCAHSourcePage(content,page);
+  const rendered=content.querySelector('.summary-source-page');
+  if(rendered)rendered.open=true;
+  card.append(content);host.append(card);
+ });
+}
+const summaryCAHRenderForImpact=render;
+render=function(){if(section==='cah-impact'){renderCAHImpact();return}summaryCAHRenderForImpact()};
+const cahImpactNav=element('button','CAH Impact');
+cahImpactNav.dataset.section='cah-impact';
+cahImpactNav.append(element('span','รายงานเว็บ · 6 หน้า'));
+cahImpactNav.onclick=()=>selectSection('cah-impact');
+summaryCAHNav.after(cahImpactNav);
+const cahImpactStyle=element('style');
+cahImpactStyle.textContent=`
+.impact-hero{margin-top:4px}
+.impact-page{margin:18px 0 24px;background:#fff;border:1px solid #dce5ef;border-radius:17px;overflow:hidden;box-shadow:0 7px 24px #2436530b}
+.impact-page-cap{display:flex;align-items:center;gap:14px;padding:17px 22px;background:linear-gradient(100deg,#eef3fa,#f2effb);border-bottom:1px solid #e0e7f1}
+.impact-page-cap h2{font-size:19px;line-height:1.45}
+.impact-page-number{flex:0 0 auto;color:#fff;background:#203c5c;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;letter-spacing:.04em}
+.impact-page-content{padding:8px 14px 18px}
+.impact-page-content>.summary-source-page{border:0;padding:0}
+.impact-page-content>.summary-source-page>summary{display:none}
+.impact-page-content .summary-source-page[open]{padding-top:8px}
+@media(max-width:680px){.impact-page-cap{align-items:flex-start;padding:13px}.impact-page-cap h2{font-size:16px}.impact-page-number{font-size:11px}}
+`;
+document.head.append(cahImpactStyle);
