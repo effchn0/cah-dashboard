@@ -4,7 +4,7 @@ const impactFactorKey=(r,e)=>['CHN-C1',r.year,e.unit,e.id,e.start].join('|');
 function impactC1Chart(rows){
  const host=element('div',undefined,'impact-c1-chart'),controls=element('label',undefined,'availability-all'),check=element('input');check.type='checkbox';check.checked=impactC1Cut;
  controls.append(check,document.createTextNode(' ตัดแกน Y เพื่อขยายช่วงบน'));host.append(controls);
- const plot=element('div',undefined,'impact-c1-chart-scroll');plot.style.overflowX='auto';host.append(plot);
+ const plot=element('div',undefined,'impact-c1-chart-scroll');plot.style.overflow='hidden';plot.style.width='100%';plot.style.minWidth='0';host.append(plot);
  const legend=element('div',undefined,'legend');
  [['■ AAH','#418bb4'],['■ POH','#d3a34b'],['■ UOH','#ce6062'],['▧ ขาด CAH','#8f183a'],['━━ PH','#64748b'],['┄ CAH','#152b42']].forEach(([name,color])=>{const item=element('span',name);item.style.color=color;legend.append(item)});
  host.append(legend,element('p','PH = ชั่วโมงเต็มปี (8,760 / 8,784) · ขาด CAH เป็นแถบซ้อน AAH ถึง CAH ไม่บวกซ้ำกับ POH/UOH · ปีไม่ครบแสดงยอดสะสม ไม่ตัดสินผลสิ้นปี','note'));
@@ -13,16 +13,16 @@ function impactC1Chart(rows){
   const numeric=v=>Number.isFinite(v),ordered=[...rows].sort((a,b)=>Number(a.year)-Number(b.year));
   const ph=r=>annualOutagePlan(r).ph;
   const {min:base,max:top}=annualChartScale(ordered,impactC1Cut);
-  const left=78,right=24,upper=45,bottom=335,width=Math.max(1100,ordered.length*94+left+right),height=424,step=(width-left-right)/Math.max(1,ordered.length),bw=Math.min(52,step*.65);
+  const left=64,right=12,upper=45,bottom=335,width=Math.max(760,ordered.length*64+left+right),height=424,step=(width-left-right)/Math.max(1,ordered.length),bw=Math.min(76,step*.80);
   const cx=i=>left+step*(i+.5),y=v=>bottom-(v-base)/(top-base)*(bottom-upper);
   const svg=svgEl('svg',{viewBox:'0 0 '+width+' '+height,width,height,role:'img','aria-label':'AAH POH UOH และส่วนขาด CAH พร้อมเส้น PH และ CAH รายปี CHN-C1'});
-  svg.style.display='block';svg.style.width='100%';svg.style.minWidth=width+'px';svg.style.height='auto';
+  svg.style.display='block';svg.style.width='100%';svg.style.maxWidth='100%';svg.style.minWidth='0';svg.style.height='auto';
   const defs=svgEl('defs',{}),pattern=svgEl('pattern',{id:'impact-c1-gap-hatch',width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'});
   pattern.append(svgEl('rect',{width:6,height:6,fill:'#fff1f2','fill-opacity':.5}),svgEl('line',{x1:0,y1:0,x2:0,y2:6,stroke:'#8f183a','stroke-width':2}));defs.append(pattern);svg.append(defs);
   svg.append(svgEl('text',{x:12,y:20,'font-size':13,fill:'#52677d'},'ชั่วโมง'+(base?' · เริ่ม '+f(base,0):'')));
   for(let i=0;i<=5;i++){const v=base+(top-base)*i/5;svg.append(svgEl('line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:'#dfe7f0'}),svgEl('text',{x:left-10,y:y(v)+4,'text-anchor':'end','font-size':12,fill:'#52677d'},f(v,0)))}
   if(base)svg.append(svgEl('path',{d:'M '+(left-6)+' '+(bottom-9)+' l 12 6 m -12 0 l 12 6',fill:'none',stroke:'#182d43','stroke-width':2}));
-  const textAt=(x,yy,value,color,size=12,weight=500)=>svgEl('text',{x,y:yy,'text-anchor':'middle','font-size':size,'font-weight':weight,fill:color},value);
+  const textAt=(x,yy,value,color,size=12,weight=500)=>{const t=svgEl('text',{x,y:yy,'text-anchor':'middle','font-size':size,'font-weight':weight,fill:color},value);if(String(value).length*size*.65>step-4){t.setAttribute('textLength',Math.max(12,step-4));t.setAttribute('lengthAdjust','spacingAndGlyphs')}return t};
   ordered.forEach((r,i)=>{
    const x=cx(i);let offset=0;
    const actual=[['AAH',r.aah,'#418bb4'],['POH',r.po,'#d3a34b'],['UOH',r.up,'#ce6062']];
@@ -89,6 +89,7 @@ function renderCAHImpactC1(host){
  const reconcile=card('ขอบเขตการวิเคราะห์');reconcile.append(element('p','C11 / C12 / C10 อาจเกิดเหตุซ้อนกัน ชั่วโมง Event จึงแสดงแยกรายเครื่อง ไม่รวมเป็น U/P ของบล็อกหรือจัดสรรชั่วโมงขาด CAH โดยอัตโนมัติ · ปีไม่ครบไม่นำมาตัดสินผลรายปี','note'));
 }
 const impactC1Style=element('style');impactC1Style.textContent=`
+ .impact-c1-chart,.impact-c1-chart-scroll{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.impact-c1-chart .legend{display:flex;flex-wrap:wrap;gap:8px 16px}.impact-c1-chart-scroll svg{display:block;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important}
  .summary-data-table.impact-c1-annual th,.summary-data-table.impact-c1-annual td,.summary-data-table.impact-c1-annual td.numeric{text-align:center!important;vertical-align:middle!important}
 .impact-c1-events td{vertical-align:middle;overflow-wrap:anywhere}.impact-c1-events .impact-event-row td{background:var(--impact-year-bg)}.impact-c1-events .impact-group-start td{border-top:2px solid #a6b6c9}.impact-c1-events .impact-year{font-weight:700;text-align:center;vertical-align:middle}.impact-c1-events td.numeric{text-align:center}.impact-c1-events input{width:100%;min-width:0;box-sizing:border-box;font-size:13px;padding:7px 5px;border:1px solid #aebed0;border-radius:6px;background:#fff}.impact-c1-events .impact-factor-text{white-space:normal;overflow-wrap:anywhere}.impact-c1-events th{font-size:12px}
 @media(max-width:760px){.impact-c1-events{display:table!important}.impact-c1-events thead{display:table-header-group!important}.impact-c1-events tbody{display:table-row-group!important}.impact-c1-events tr{display:table-row!important}.impact-c1-events td,.impact-c1-events th{display:table-cell!important}.impact-c1-events td::before{display:none}}
