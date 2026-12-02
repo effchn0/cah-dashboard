@@ -25,7 +25,7 @@ async function loadSummaryCAH(force=false){
 function summaryCAHUnits(){return summaryCAHUnit==='C2'?['CHN-C21','CHN-C22']:[summaryCAHUnit]}
 function summaryCAHSource(id,page){const source=summaryCAHData?.sources.find(s=>s.source_id===id);return (source?.name||id||'AAH Report ล่าสุดใน CAH DB')+(page?' · หน้า '+page:'')}
 function summaryCAHAnnual(){
- const allowed=summaryCAHUnits(),legacy=summaryCAHData.annual.filter(r=>allowed.includes(r.unit)).map(r=>({...r,year:String(r.year),valid:Number.isFinite(r.cah)&&Number.isFinite(r.aah),final:+r.year<new Date().getFullYear(),months:+r.year===2026?null:12,origin:'เอกสาร',gap:Math.max(0,r.cah-r.aah)}));
+ const allowed=summaryCAHUnits(),legacy=summaryCAHData.annual.filter(r=>allowed.includes(r.unit)).map(r=>({...r,year:String(r.year),valid:Number.isFinite(r.cah)&&Number.isFinite(r.aah),final:+r.year<new Date().getFullYear()&&r.scope!=='COD partial',months:r.scope==='COD partial'||+r.year===2026?null:12,origin:'เอกสาร',gap:Math.max(0,r.cah-r.aah)}));
  const merged=new Map(legacy.map(r=>[r.unit+':'+r.year,r]));
  for(const r of records.filter(r=>allowed.includes(r.unit))){const prior=merged.get(r.unit+':'+r.year);merged.set(r.unit+':'+r.year,{...r,origin:'AAH Report ล่าสุด',prior,source_id:null,page:null})}
  return [...merged.values()].sort((a,b)=>+a.year-+b.year||a.unit.localeCompare(b.unit));
@@ -33,7 +33,7 @@ function summaryCAHAnnual(){
 function summaryCAHTable(headers,rows,options={}){
  const wrap=element('div',undefined,'summary-table-wrap'),table=element('table',undefined,'summary-data-table'),head=element('thead'),tr=element('tr'),body=element('tbody');
  headers.forEach(h=>{const th=element('th',h);th.setAttribute('scope','col');tr.append(th)});head.append(tr);table.append(head);
- rows.forEach(row=>{const tr=element('tr');row.forEach((value,i)=>{const td=element('td',typeof value==='number'?f(value,2):value==null?'—':String(value));if(typeof value==='number'){td.className='numeric';if(options.heat){const nums=rows.map(r=>r[i]).filter(Number.isFinite),max=Math.max(0,...nums.map(Math.abs));if(max){const negative=value<0;td.style.backgroundColor='hsl('+(negative?5:205)+' 65% '+(97-Math.min(1,Math.abs(value)/max)*20)+'%)';td.style.color=negative?'#8b3439':'#244c6c'}}}tr.append(td)});body.append(tr)});
+ rows.forEach(row=>{const tr=element('tr');row.forEach((value,i)=>{const td=element('td',typeof value==='number'?f(value,3):value==null?'—':String(value));if(typeof value==='number'){td.className='numeric';if(options.heat){const nums=rows.map(r=>r[i]).filter(Number.isFinite),max=Math.max(0,...nums.map(Math.abs));if(max){const negative=value<0;td.style.backgroundColor='hsl('+(negative?5:205)+' 65% '+(97-Math.min(1,Math.abs(value)/max)*20)+'%)';td.style.color=negative?'#8b3439':'#244c6c'}}}tr.append(td)});body.append(tr)});
  if(!rows.length){const empty=element('td','ไม่มีข้อมูลตามตัวเลือก');empty.setAttribute('colspan',headers.length);const tr=element('tr');tr.append(empty);body.append(tr)}
  table.append(body);wrap.append(table);return wrap;
 }
@@ -41,7 +41,7 @@ function summaryCAHChart(title,categories,series){
  const panel=annualPanel(title),width=1100,left=70,right=20,top=35,bottom=285,finite=series.flatMap(s=>s.values.filter(Number.isFinite)),max=Math.max(1,...finite),min=Math.min(0,...finite),span=max-min||1,step=(width-left-right)/Math.max(1,categories.length);
  const y=v=>bottom-(v-min)/span*(bottom-top),zero=y(0),svg=svgEl('svg',{viewBox:'0 0 1100 345',class:'summary-chart',role:'img','aria-label':title});
  for(let i=0;i<=4;i++){const v=min+span*i/4;svg.append(svgEl('line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:'#dce5ef'}),svgEl('text',{x:left-8,y:y(v)+4,'text-anchor':'end','font-size':13,fill:'#60738a'},f(v,0)))}
- categories.forEach((category,i)=>{const slot=step*.8/series.length;series.forEach((s,j)=>{const value=s.values[i];if(!Number.isFinite(value))return;const w=Math.min(30,slot*.85),x=left+step*i+step*.1+slot*(j+.5)-w/2,rect=svgEl('rect',{x,y:Math.min(y(value),zero),width:w,height:Math.max(.5,Math.abs(y(value)-zero)),fill:s.color});rect.append(svgEl('title',{},category+' · '+s.name+' '+f(value,2)));svg.append(rect)});const label=svgEl('text',{x:left+step*(i+.5),y:309,'text-anchor':'middle','font-size':13,fill:'#34516c'},category);if(String(category).length>12){label.setAttribute('textLength',Math.max(24,step-5));label.setAttribute('lengthAdjust','spacingAndGlyphs')}svg.append(label)});
+ categories.forEach((category,i)=>{const slot=step*.8/series.length;series.forEach((s,j)=>{const value=s.values[i];if(!Number.isFinite(value))return;const w=Math.min(30,slot*.85),x=left+step*i+step*.1+slot*(j+.5)-w/2,rect=svgEl('rect',{x,y:Math.min(y(value),zero),width:w,height:Math.max(.5,Math.abs(y(value)-zero)),fill:s.color});rect.append(svgEl('title',{},category+' · '+s.name+' '+f(value,3)));svg.append(rect)});const label=svgEl('text',{x:left+step*(i+.5),y:309,'text-anchor':'middle','font-size':13,fill:'#34516c'},category);if(String(category).length>12){label.setAttribute('textLength',Math.max(24,step-5));label.setAttribute('lengthAdjust','spacingAndGlyphs')}svg.append(label)});
  const legend=element('div',undefined,'legend');series.forEach(s=>{const label=element('span','● '+s.name);label.style.color=s.color;legend.append(label)});panel.append(svg,legend);return panel;
 }
 function summaryCAHOverview(host){
@@ -86,6 +86,8 @@ function summaryCAHSourceTables(body){
  if(rows.length>1){const width=Math.max(...rows.map(r=>r.length));tables.push(rows.map(r=>[...r,...Array(width-r.length).fill('')]))}});
  if(!tables.length){
   const candidates=body.split('\n').map(line=>line.trim().split(/\s{2,}/)).filter(row=>row.length>=3&&!row.some(c=>/EGATIF|Canvas width/.test(c)));
+  const explicitHeader=candidates.find(row=>row.some(c=>/\((?:MW|kJ\/kWh|%|ชั่วโมง|ชม\.|วัน)\)/.test(c)));
+  if(explicitHeader){const width=explicitHeader.length,rows=candidates.slice(candidates.indexOf(explicitHeader)+1).filter(r=>r.slice(-2).every(c=>summaryCAHNumeric(c)!==null)).map(r=>r.length>width?[r.slice(0,r.length-width+1).join(' '),...r.slice(r.length-width+1)]:r).filter(r=>r.length===width);if(rows.length>=2){tables.push([explicitHeader,...rows]);return tables}}
   const widths=[...new Set(candidates.map(r=>r.length))];
   widths.forEach(width=>{const rows=candidates.filter(r=>r.length===width),values=rows.filter(r=>r.slice(1).filter(c=>summaryCAHNumeric(c)!==null).length>=2);if(values.length>=2){const first=rows.indexOf(values[0]),header=first>0?rows[first-1]:['รายการ',...Array.from({length:width-1},(_,i)=>'ค่า '+(i+1))];tables.push([header,...values])}});
  }
@@ -100,7 +102,7 @@ function summaryCAHSourcePage(host,s){
  const source=summaryCAHSource(s.source_id,s.page),detail=element('details',undefined,'summary-source-page'),heading=element('summary',s.title);detail.append(heading,element('p',source,'note'));
  const tables=summaryCAHSourceTables(s.body),withoutTables=s.body.split('\nTable:')[0].split(/\nChart \(/)[0];
  detail.append(element('p',withoutTables,'summary-source-prose'));
- tables.forEach((rows,i)=>{const headers=rows[0],data=rows.slice(1).map(row=>row.map(c=>{const n=summaryCAHNumeric(c);return n===null?c:n}));detail.append(summaryCAHTable(headers,data,{heat:true}));
+ tables.forEach((rows,i)=>{const headers=rows[0],data=rows.slice(1).map(row=>row.map((c,j)=>{const n=summaryCAHNumeric(c);return n===null?c:/\(MW\)/.test(headers[j])&&Math.abs(n)>2000?String(c)+' · ตรวจสอบจุดทศนิยม':n}));detail.append(summaryCAHTable(headers,data,{heat:true}));
  const numericColumns=headers.map((_,j)=>j).filter(j=>j>0&&data.length<=24&&data.filter(r=>typeof r[j]==='number').length>=Math.max(2,data.length*.75));
  if(numericColumns.length&&data.length>=2&&!data.some(r=>r.some(c=>typeof c==='string'&&/Net Plant Output|Net HR|Heat Rate|Output.*@/i.test(c)))){const unitGroups=new Map();numericColumns.forEach(j=>{const unit=(headers[j].match(/\(([^)]+)\)/)||[])[1]||'ค่าในตาราง';if(!unitGroups.has(unit))unitGroups.set(unit,[]);unitGroups.get(unit).push(j)});unitGroups.forEach((cols,unit)=>detail.append(summaryCAHChart('ตาราง '+(i+1)+' · '+unit,data.map(r=>String(r[0])),cols.map((j,k)=>({name:headers[j],color:['#418bb4','#9167b5','#d3a34b','#ce6062'][k%4],values:data.map(r=>typeof r[j]==='number'?r[j]:null)})))))}
  });
