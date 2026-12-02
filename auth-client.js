@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const ENDPOINT='https://script.google.com/macros/s/AKfycbwu3hE4DnKLMc_qe1tQtuXtp-cDXDrN4IAwQ8iZ2kO2jkxHi1mXKFy7XgY7zonwoyhp/exec',ITERATIONS=210000;
- let token='',user=null,ready=false,seq=0;const pending=new Map();
+ let token='',user=null,ready=false,seq=0,expiresAt=0;const pending=new Map();
  const bridge=document.createElement('iframe');bridge.src=ENDPOINT;bridge.hidden=true;bridge.title='CAH authentication service';document.body.append(bridge);
  const googleOrigin=/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
  addEventListener('message',e=>{
@@ -13,6 +13,9 @@
   const item=pending.get(e.data.id);if(!item)return;clearTimeout(item.timer);pending.delete(e.data.id);
   const result=e.data.result;if(result?.ok)item.resolve(result.data);else{if(result?.error==='SESSION_EXPIRED')lock();item.reject(Error(result?.error||'บริการไม่พร้อมใช้งาน'))}
  });
+ function readSession(){for(const storage of [localStorage,sessionStorage]){try{const saved=JSON.parse(storage.getItem('cah-session')||'null');if(saved&&typeof saved.token==='string'&&Number(saved.expires)>Date.now())return saved}catch{}}return null}
+ function saveSession(saved){let stored=false;for(const storage of [localStorage,sessionStorage])try{storage.setItem('cah-session',JSON.stringify(saved));stored=true}catch{}return stored}
+ function clearSession(){for(const storage of [localStorage,sessionStorage])try{storage.removeItem('cah-session')}catch{}}
  async function api(action,payload={}){
   for(let i=0;!ready&&i<150;i++)await new Promise(r=>setTimeout(r,100));
   if(!ready)throw Error('เชื่อมต่อระบบ Login ไม่สำเร็จ กรุณาโหลดหน้าใหม่');
@@ -32,13 +35,26 @@
  async function listUsers(){const users=await api('users');list.replaceChildren();for(const u of users){const row=node('div',null,'auth-user-row'),button=node('button','แก้ไข');row.append(node('span',u.username+' · '+u.role+(u.active?'':' · ปิดใช้งาน')),button);button.onclick=()=>{nameInput.value=u.username;nameInput.readOnly=true;passwordInput.value='';role.value=u.role;active.checked=u.active;adminMessage.textContent=''};list.append(row)}}
  manage.onclick=async()=>{if(user?.role!=='Administrator')return;modal.showModal();reset();try{await listUsers()}catch(e){adminMessage.textContent=e.message}};
  edit.onsubmit=async e=>{e.preventDefault();save.disabled=true;adminMessage.textContent='กำลังบันทึก…';try{const p={username:nameInput.value.trim().toLowerCase(),role:role.value,active:active.checked};if(passwordInput.value){p.salt=hex(crypto.getRandomValues(new Uint8Array(24)));p.key=await derive(passwordInput.value,p.salt)}await api('saveUser',p);passwordInput.value='';await listUsers();adminMessage.textContent='บันทึกแล้ว';if(p.username===user.username){lock();message.textContent='ข้อมูลบัญชีเปลี่ยน กรุณาเข้าสู่ระบบใหม่'}}catch(e){adminMessage.textContent=e.message}finally{save.disabled=false}};
- function lock(){token='';user=null;sessionStorage.removeItem('cah-session');document.documentElement.classList.add('auth-locked');screen.hidden=false;toolbar.hidden=true;modal.close();if(typeof records!=='undefined')records=[];if(typeof chnEvents!=='undefined')chnEvents=[];if(typeof events!=='undefined')events=[];['chnPanel','eventPanel','charts','body','cards'].forEach(id=>document.getElementById(id)?.replaceChildren())}
- async function unlock(data){user=data.user||data;identity.textContent=user.username+' · '+user.role;manage.hidden=user.role!=='Administrator';toolbar.hidden=false;screen.hidden=true;document.documentElement.classList.remove('auth-locked');await load()}
- form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;message.textContent='กำลังเข้าสู่ระบบ…';try{const name=username.value.trim().toLowerCase(),challenge=await api('challenge',{username:name}),key=await derive(password.value,challenge.salt),data=await api('login',{username:name,key});token=data.token;password.value='';sessionStorage.setItem('cah-session',JSON.stringify({token,expires:data.expires}));message.textContent='';await unlock(data)}catch(e){message.textContent=e.message}finally{submit.disabled=false}};
+ function lock(){form.classList.remove('auth-restoring');token='';user=null;expiresAt=0;clearSession();username.disabled=password.disabled=submit.disabled=false;document.documentElement.classList.add('auth-locked');screen.hidden=false;toolbar.hidden=true;modal.close();if(typeof records!=='undefined')records=[];if(typeof chnEvents!=='undefined')chnEvents=[];if(typeof events!=='undefined')events=[];['chnPanel','eventPanel','charts','body','cards'].forEach(id=>document.getElementById(id)?.replaceChildren())}
+ async function unlock(data){form.classList.remove('auth-restoring');username.disabled=password.disabled=submit.disabled=false;user=data.user||data;identity.textContent=user.username+' · '+user.role;manage.hidden=user.role!=='Administrator';toolbar.hidden=false;screen.hidden=true;document.documentElement.classList.remove('auth-locked');await load()}
+ form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;message.textContent='กำลังเข้าสู่ระบบ…';try{const name=username.value.trim().toLowerCase(),challenge=await api('challenge',{username:name}),key=await derive(password.value,challenge.salt),data=await api('login',{username:name,key});token=data.token;expiresAt=Number(data.expires);password.value='';saveSession({token,expires:expiresAt});message.textContent='';await unlock(data)}catch(e){message.textContent=e.message}finally{submit.disabled=false}};
  logout.onclick=async()=>{try{await api('logout')}finally{lock()}};
  const nativeFetch=window.fetch.bind(window);window.fetch=async(input,init)=>{const url=new globalThis.URL(typeof input==='string'?input:input.url,location.href);if(url.hostname==='docs.google.com'&&url.pathname.includes('/'+ID+'/gviz/')){if(!token)throw Error('SESSION_EXPIRED');const data=await api('data',{gid:Number(url.searchParams.get('gid'))});return new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}})}return nativeFetch(input,init)};
  const sourceLink=document.getElementById('sheet');if(sourceLink)sourceLink.hidden=true;
  toolbar.hidden=true;
- try{const saved=JSON.parse(sessionStorage.getItem('cah-session')||'null');if(saved&&saved.expires>Date.now()){token=saved.token;api('me').then(u=>unlock(u)).catch(()=>lock())}else lock()}catch{lock()}
- setInterval(async()=>{if(token)try{await api('me')}catch{lock()}},60000);
+ async function restoreSession(){
+  const saved=readSession();if(!saved){lock();return}
+  token=saved.token;expiresAt=Number(saved.expires);saveSession(saved);
+  username.disabled=password.disabled=submit.disabled=true;
+  form.classList.add('auth-restoring');
+  message.textContent='กำลังกู้คืน Session กรุณารอสักครู่…';
+  try{const current=await api('me');if(token&&expiresAt>Date.now()){message.textContent='';await unlock(current)}else lock()}
+  catch(e){if(e.message==='SESSION_EXPIRED'||expiresAt<=Date.now()){lock();message.textContent='Session หมดอายุ กรุณาเข้าสู่ระบบใหม่'}else{message.textContent='ยังเชื่อมต่อเพื่อตรวจ Session ไม่ได้ · กดรีเฟรชเพื่อลองอีกครั้ง โดยไม่ต้อง Login ใหม่';}}
+ }
+ restoreSession();
+ setInterval(async()=>{
+  if(!token)return;
+  if(expiresAt<=Date.now()){lock();message.textContent='Session ครบ 2 ชั่วโมง กรุณาเข้าสู่ระบบใหม่';return}
+  try{if(!user)await restoreSession();else await api('me')}catch(e){if(e.message==='SESSION_EXPIRED')lock()}
+ },60000);
 })();
