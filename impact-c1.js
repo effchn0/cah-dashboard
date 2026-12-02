@@ -2,21 +2,56 @@
 let impactC1Cut=true,impactFactorCache=null,impactFactorLoading=false;
 const impactFactorKey=(r,e)=>['CHN-C1',r.year,e.unit,e.id,e.start].join('|');
 function impactC1Chart(rows){
- const host=element('div'),controls=element('label'),check=element('input');check.type='checkbox';check.checked=impactC1Cut;
- controls.append(check,document.createTextNode(' ตัดแกน Y เพื่อขยายช่วงบน'));host.append(controls);const plot=element('div');host.append(plot);
+ const host=element('div',undefined,'impact-c1-chart'),controls=element('label',undefined,'availability-all'),check=element('input');check.type='checkbox';check.checked=impactC1Cut;
+ controls.append(check,document.createTextNode(' ตัดแกน Y เพื่อขยายช่วงบน'));host.append(controls);
+ const plot=element('div',undefined,'impact-c1-chart-scroll');plot.style.overflowX='auto';host.append(plot);
+ const legend=element('div',undefined,'legend');
+ [['■ AAH','#418bb4'],['■ POH','#d3a34b'],['■ UOH','#ce6062'],['▧ ขาด CAH','#8f183a'],['━━ PH','#64748b'],['┄ CAH','#152b42']].forEach(([name,color])=>{const item=element('span',name);item.style.color=color;legend.append(item)});
+ host.append(legend,element('p','PH = ชั่วโมงเต็มปี (8,760 / 8,784) · ขาด CAH เป็นแถบซ้อน AAH ถึง CAH ไม่บวกซ้ำกับ POH/UOH · ปีไม่ครบแสดงยอดสะสม ไม่ตัดสินผลสิ้นปี','note'));
  const draw=()=>{
- plot.replaceChildren();const valid=rows.filter(r=>r.valid),max=Math.max(1,...valid.map(r=>Math.max(r.cah,r.aah))),low=valid.length?Math.min(...valid.map(r=>Math.min(r.cah,r.aah))):0;
- const base=impactC1Cut?Math.max(0,Math.floor((low-250)/500)*500):0,top=Math.ceil(max/500)*500+250,y=v=>300-(v-base)/(top-base)*250;
- const svg=svgEl('svg',{viewBox:'0 0 1100 365',role:'img','aria-label':'AAH และส่วนขาดถึง CAH รายปี CHN-C1',class:'summary-chart'});
- for(let i=0;i<=5;i++){const v=base+(top-base)*i/5;svg.append(svgEl('line',{x1:65,x2:1080,y1:y(v),y2:y(v),stroke:'#dfe7f0'}),svgEl('text',{x:58,y:y(v)+4,'text-anchor':'end','font-size':12},f(v,0)))}
- const step=1000/Math.max(1,rows.length),bw=Math.min(38,step*.62);
- rows.forEach((r,i)=>{const x=75+i*step+step/2;if(!r.valid)return;
- const aah=svgEl('rect',{x:x-bw/2,y:y(Math.max(base,r.aah)),width:bw,height:Math.max(0,y(base)-y(Math.max(base,r.aah))),fill:'#418bb4'});
- aah.append(svgEl('title',{},r.year+' AAH '+f(r.aah,2)+' ชม.'));svg.append(aah);
- if(r.cah>r.aah){const gap=svgEl('rect',{x:x-bw/2,y:y(r.cah),width:bw,height:y(Math.max(base,r.aah))-y(r.cah),fill:'#dc7b7d'});gap.append(svgEl('title',{},r.year+' ขาดถึง CAH '+f(r.cah-r.aah,2)+' ชม.'+(r.final?'':' (ระหว่างปี)')));svg.append(gap)}
- const line=svgEl('line',{x1:x-bw*.8,x2:x+bw*.8,y1:y(r.cah),y2:y(r.cah),stroke:'#1d3554','stroke-width':2,'stroke-dasharray':'5 3'});line.append(svgEl('title',{},'CAH '+f(r.cah,2)+' ชม.'));svg.append(line,svgEl('text',{x,y:323,'text-anchor':'middle','font-size':12},r.year));
- });svg.append(svgEl('text',{x:65,y:22,'font-size':13},'ชั่วโมง'+(base?' · ตัดแกนเริ่มที่ '+f(base,0)+' ชม.':'')));plot.append(svg,element('p','■ AAH  ·  ■ สีแดง: ส่วนขาดถึง CAH  ·  ┄ CAH แต่ละปี · ปีไม่ครบแสดงผลสะสม','note'));
- };check.onchange=()=>{impactC1Cut=check.checked;draw()};draw();return host;
+  plot.replaceChildren();
+  const numeric=v=>Number.isFinite(v),ordered=[...rows].sort((a,b)=>Number(a.year)-Number(b.year));
+  const ph=r=>annualOutagePlan(r).ph;
+  const {min:base,max:top}=annualChartScale(ordered,impactC1Cut);
+  const left=78,right=24,upper=45,bottom=335,width=Math.max(1100,ordered.length*94+left+right),height=424,step=(width-left-right)/Math.max(1,ordered.length),bw=Math.min(52,step*.65);
+  const cx=i=>left+step*(i+.5),y=v=>bottom-(v-base)/(top-base)*(bottom-upper);
+  const svg=svgEl('svg',{viewBox:'0 0 '+width+' '+height,width,height,role:'img','aria-label':'AAH POH UOH และส่วนขาด CAH พร้อมเส้น PH และ CAH รายปี CHN-C1'});
+  svg.style.display='block';svg.style.width='100%';svg.style.minWidth=width+'px';svg.style.height='auto';
+  const defs=svgEl('defs',{}),pattern=svgEl('pattern',{id:'impact-c1-gap-hatch',width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'});
+  pattern.append(svgEl('rect',{width:6,height:6,fill:'#fff1f2','fill-opacity':.5}),svgEl('line',{x1:0,y1:0,x2:0,y2:6,stroke:'#8f183a','stroke-width':2}));defs.append(pattern);svg.append(defs);
+  svg.append(svgEl('text',{x:12,y:20,'font-size':13,fill:'#52677d'},'ชั่วโมง'+(base?' · เริ่ม '+f(base,0):'')));
+  for(let i=0;i<=5;i++){const v=base+(top-base)*i/5;svg.append(svgEl('line',{x1:left,x2:width-right,y1:y(v),y2:y(v),stroke:'#dfe7f0'}),svgEl('text',{x:left-10,y:y(v)+4,'text-anchor':'end','font-size':12,fill:'#52677d'},f(v,0)))}
+  if(base)svg.append(svgEl('path',{d:'M '+(left-6)+' '+(bottom-9)+' l 12 6 m -12 0 l 12 6',fill:'none',stroke:'#182d43','stroke-width':2}));
+  const textAt=(x,yy,value,color,size=12,weight=500)=>svgEl('text',{x,y:yy,'text-anchor':'middle','font-size':size,'font-weight':weight,fill:color},value);
+  ordered.forEach((r,i)=>{
+   const x=cx(i);let offset=0;
+   const actual=[['AAH',r.aah,'#418bb4'],['POH',r.po,'#d3a34b'],['UOH',r.up,'#ce6062']];
+   if(actual.every(([,v])=>numeric(v)&&v>=0)){
+    for(const [label,v,color] of actual){
+     const low=Math.max(base,offset),high=Math.min(top,offset+v);offset+=v;
+     if(high<=low)continue;
+     const rect=svgEl('rect',{x:x-bw/2,y:y(high),width:bw,height:y(low)-y(high),fill:color,'data-series':label});
+     rect.append(svgEl('title',{},r.year+' · '+label+' '+f(v,2)+' ชม.'));svg.append(rect);
+     if(y(low)-y(high)>=22){const val=textAt(x,y(high)+(y(low)-y(high))/2+4,f(v,0),label==='POH'?'#49320d':'#fff',11,700);val.setAttribute('pointer-events','none');svg.append(val)}
+    }
+   }else svg.append(textAt(x,bottom-16,'ข้อมูลไม่ครบ','#64748b',11));
+   const valid=r.valid&&numeric(r.cah)&&numeric(r.aah),gap=valid?Math.max(0,r.cah-r.aah):null;
+   if(gap>0){const low=Math.max(base,r.aah),high=Math.min(top,r.cah);if(high>low){const w=bw*.36,rect=svgEl('rect',{x:x+bw/2-w,y:y(high),width:w,height:y(low)-y(high),fill:'url(#impact-c1-gap-hatch)',stroke:'#8f183a','stroke-width':1.2,'data-series':'gap'});rect.append(svgEl('title',{},r.year+' · ขาด CAH '+f(gap,2)+' ชม.'));svg.append(rect)}}
+   const status=!valid?'ไม่มีข้อมูล':!r.final?'ยังไม่ครบปี':gap>0?'ไม่ครบ':'ครบ';
+   const color=!valid||!r.final?'#64748b':gap>0?'#a62d3a':'#23734d';
+   svg.append(textAt(x,bottom+21,r.year,'#243b53',13,700),textAt(x,bottom+42,status,color,12,700),textAt(x,bottom+60,gap===null?'—':'ขาด '+f(gap,2),color,11,600));
+  });
+  const line=(key,get,color,dash)=>{
+   let d='',open=false;
+   ordered.forEach((r,i)=>{const v=get(r);if(!numeric(v)){open=false;return}d+=(open?' L ':' M ')+cx(i)+' '+y(v);open=true});
+   if(d){const attrs={d,fill:'none',stroke:color,'stroke-width':2.3,'stroke-linejoin':'round','data-line':key};if(dash)attrs['stroke-dasharray']=dash;svg.append(svgEl('path',attrs))}
+   ordered.forEach((r,i)=>{const v=get(r);if(!numeric(v))return;const x=cx(i),yy=y(v),point=svgEl('circle',{cx:x,cy:yy,r:3,fill:color,stroke:'#fff','stroke-width':1});point.append(svgEl('title',{},r.year+' · '+key+' '+f(v,2)+' ชม.'));svg.append(point);
+    if(key==='CAH'){const t=textAt(x,yy-8,f(v,0),color,12,700);t.setAttribute('paint-order','stroke');t.setAttribute('stroke','#fff');t.setAttribute('stroke-width',3);svg.append(t)}
+   });
+  };
+  line('PH',ph,'#64748b');line('CAH',r=>numeric(r.cah)&&r.cah>0?r.cah:null,'#152b42','5 3');plot.append(svg);
+ };
+ check.onchange=()=>{impactC1Cut=check.checked;draw()};draw();return host;
 }
 function renderCAHImpactC1(host){
  const prior=summaryCAHUnit;let rows;try{summaryCAHUnit='CHN-C1';rows=summaryCAHAnnual()}finally{summaryCAHUnit=prior}
