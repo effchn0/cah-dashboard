@@ -21,3 +21,8 @@ th{background:#eef0fa;font-size:12px}th button{font-size:12px;text-align:left;wh
 svg{font-family:"Segoe UI",Tahoma,sans-serif}svg rect{transition:filter .18s}svg rect:hover{filter:brightness(1.06)}.comparison-tabs{margin-top:12px}
 @media(max-width:1100px){.layout{grid-template-columns:155px minmax(0,1fr)}main{padding:16px}.fit-event-table{font-size:12px}th,td{padding:8px 5px}}
 @media(max-width:760px){.layout{display:block}aside{padding:9px}main{padding:12px}.tablewrap{overflow:visible}table,tbody,tr,td{display:block;width:100%}thead{display:none}tbody{display:grid;gap:12px;padding:10px}tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #dce3f0;border-radius:13px;overflow:hidden;background:#fff}td{padding:8px 11px;border-bottom:1px solid #edf0f6;text-align:left!important}td::before{content:attr(data-label);display:block;font-size:10px;color:#63718d;font-weight:600;margin-bottom:3px}.fit-event-table td:last-child{grid-column:1/-1}.event-tools{margin:10px}.event-tools select{flex:1 1 120px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:12px}.annual-value{font-size:21px}nav{overflow:visible;flex-wrap:wrap}.unit-tabs button{min-width:0}.chn-chart-scroll,.annual-scroll{padding:4px}}
+
+/* Compact page titles across all analysis views. */
+body>header{padding:6px 20px;min-height:44px}body>header small{display:none}body>header strong{font-size:18px}body>header .actions{align-items:center}body>header button,body>header .btn{padding:5px 10px;font-size:13px}
+main{padding-top:12px!important}main>#title{font-size:22px;line-height:1.3;margin:0 0 12px}main>#intro,main>.status,.summary-hero{display:none!important}
+@media(max-width:680px){body>header{padding:6px 12px}main>#title{font-size:20px;margin-bottom:10px}}
