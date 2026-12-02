@@ -1,5 +1,6 @@
 /* Annual availability, maintenance provenance and CHN-C2 comparison. */
 chnMode='annual';
+let availabilityAllYears=false;
 const maintenanceSources={
  'CHN-C21':{id:'libfile_e8e4ced717d081918e8353a3bd9ebb37',name:'EGATIF · GT21 LTSA Performance',years:{2021:'2nd MO',2022:'7th CI',2023:'8th CI',2024:'9th CI',2025:'3rd MO'}},
  'CHN-C22':{id:'libfile_957b52fb58908191b8c87c969bd581a4',name:'EGATIF · GT22 LTSA Performance',years:{2021:'2nd MO',2022:'7th CI',2023:'8th CI',2024:'9th CI',2026:'3rd MO / Retest (ปีทดสอบ)'}}
@@ -15,39 +16,56 @@ function maintenanceFor(unit,year){
 }
 function maintenanceLine(){ /* Maintenance is shown inside the annual charts. */ }
 function availabilityBars(host,units,years){
- const panel=annualPanel('AAH / PO / UO จริง และเป้าหมาย CAH รายปี');
- const groups=element('div',undefined,'availability-years');
+ const panel=annualPanel('AAH / PO / UO จริง และเป้าหมาย CAH รายปี'),controls=element('div',undefined,'availability-controls');
+ const pick=element('select');pick.setAttribute('aria-label','ปีกราฟ AAH PO UO');
+ years.slice().reverse().forEach(y=>pick.add(new Option(y,y)));
+ if(!years.includes(chnYear))chnYear=years.at(-1);
+ pick.value=chnYear;pick.onchange=()=>{chnYear=pick.value;renderCHN()};
+ const all=element('label',undefined,'availability-all'),check=element('input');check.type='checkbox';check.checked=availabilityAllYears;
+ check.onchange=()=>{availabilityAllYears=check.checked;renderCHN()};
+ all.append(check,document.createTextNode('แสดงทุกปี'));controls.append(element('span','ปีข้อมูล'),pick,all);panel.append(controls);
+ const groups=element('div',undefined,'availability-years'),visibleYears=availabilityAllYears?years:years.filter(y=>y===chnYear);
  const rows=records.filter(r=>units.includes(r.unit)&&years.includes(r.year));
- const max=Math.max(8784,...rows.flatMap(r=>[r.aah??0,r.po??0,r.up??0,r.cah??0]));
- years.forEach((year,index)=>{
-  const group=element('section',undefined,'availability-year year-tone-'+index%2);
-  group.append(element('h3',year));
+ const max=Math.max(8784,...rows.map(r=>(r.aah??0)+(r.po??0)+(r.up??0)),...rows.map(r=>r.cah??0));
+ visibleYears.forEach(year=>{
+  const group=element('section',undefined,'availability-year year-tone-'+years.indexOf(year)%2);group.append(element('h3',year));
   const pair=element('div',undefined,'availability-pair');
   units.forEach(unit=>{
-   const card=element('div',undefined,'availability-unit'),r=rows.find(r=>r.unit===unit&&r.year===year);
-   card.append(element('h4',unit.replace('CHN-','')));
+   const card=element('div',undefined,'availability-unit'),r=rows.find(r=>r.unit===unit&&r.year===year);card.append(element('h4',unit.replace('CHN-','')));
    if(!r){card.append(element('p','ไม่มีข้อมูล','empty'));pair.append(card);return}
-   const jobs=maintenanceFor(unit,year).map(j=>j.label).join(' · ');
-   const svg=svgEl('svg',{viewBox:'0 0 650 280',role:'img','aria-label':unit+' ปี '+year+' AAH PO UO CAH',class:'paired-year-chart'});
-   [['AAH',r.aah,'#418bb4'],['PO',r.po,'#d3a34b'],['UO',r.up,'#ce6062'],['CAH',r.cah,'#456384']].forEach(([label,h,color],i)=>{
-    const y=[6,59,174,227][i],barHeight=label==='PO'?105:43;
-    svg.append(svgEl('rect',{x:0,y,width:650,height:barHeight,rx:7,fill:'#e5ebf2'}));
-    if(h!==null)svg.append(svgEl('rect',{x:0,y,width:Math.max(0,h/max*650),height:barHeight,rx:7,fill:color}));
-    const text=label+'  '+(h===null?'ไม่มีข้อมูล':f(h/24,2)+' วัน · '+f(h,2)+' ชม.');
-    const labelText=svgEl('text',{x:12,y:y+27,'font-size':19,'font-weight':650,fill:'#102b43',stroke:'white','stroke-width':3,'paint-order':'stroke'},text);
-    svg.append(labelText);
-    if(label==='PO'&&jobs){const lines=jobs.match(/.{1,58}(?:\\s|$)|.{1,58}/g)||[jobs];lines.slice(0,3).forEach((line,j)=>svg.append(svgEl('text',{x:12,y:y+49+j*19,'font-size':16,fill:'#102b43'},line.trim())))}
-    const title=svgEl('title',{},unit+' '+year+' · '+text+(label==='PO'?' · '+jobs:''));
-    svg.append(title);
+   const svg=svgEl('svg',{viewBox:'0 0 700 265',role:'img','aria-label':unit+' ปี '+year+' แท่งสะสม AAH PO UO และเส้นเป้าหมาย CAH',class:'paired-year-chart'});
+   const left=12,w=676,y=65,height=145,scale=h=>h/max*w,total=(r.aah??0)+(r.po??0)+(r.up??0),series=[['AAH',r.aah,'#418bb4'],['PO',r.po,'#d3a34b'],['UO',r.up,'#ce6062']];
+   svg.append(svgEl('rect',{x:left,y,width:w,height,rx:5,fill:'#e5ebf2'}));
+   let offset=0;const labels=[];
+   series.forEach(([name,h,color],i)=>{
+    if(h===null){labels.push({name,h,color,center:left+w/2,i});return}
+    const width=scale(h),x=left+scale(offset),rect=svgEl('rect',{x,y,width,height,fill:color,'data-series':name});
+    rect.append(svgEl('title',{},name+' · '+annualNumber(h)));svg.append(rect);
+    labels.push({name,h,color,center:x+width/2,i});offset+=h;
    });
+   const availableWidth=Math.max(0,Math.min(w,scale(total)));
+   labels.forEach(({name,h,color,center,i})=>{
+    const text=name+' '+(h===null?'ไม่มีข้อมูล':f(h/24,2)+' วัน · '+f(h,2)+' ชม.'),boxWidth=Math.min(318,Math.max(120,availableWidth-12)),cx=availableWidth>=boxWidth?Math.max(left+boxWidth/2+4,Math.min(left+availableWidth-boxWidth/2-4,center)):left+boxWidth/2+4,cy=y+27+i*44;
+    svg.append(svgEl('rect',{x:cx-boxWidth/2,y:cy-18,width:boxWidth,height:33,rx:5,fill:color,stroke:'#ffffff','stroke-opacity':.65,'stroke-width':1}));
+    svg.append(svgEl('text',{x:cx,y:cy+5,'text-anchor':'middle','font-size':17,'font-weight':650,fill:name==='PO'?'#302711':'white'},text));
+   });
+   if(r.cah!==null){
+    const cx=left+scale(r.cah),labelX=Math.max(135,Math.min(565,cx));
+    svg.append(svgEl('line',{x1:cx,x2:cx,y1:48,y2:220,stroke:'white','stroke-width':5,class:'cah-marker-halo'}));
+    const marker=svgEl('line',{x1:cx,x2:cx,y1:48,y2:220,stroke:'#152b42','stroke-width':2.5,'stroke-dasharray':'7 4',class:'cah-marker'});
+    marker.append(svgEl('title',{},'เป้าหมาย CAH '+annualNumber(r.cah)));svg.append(marker);
+    svg.append(svgEl('text',{x:labelX,y:28,'text-anchor':'middle','font-size':17,'font-weight':650,fill:'#152b42'},'CAH '+f(r.cah/24,2)+' วัน · '+f(r.cah,2)+' ชม.'));
+   }
+   [0,.25,.5,.75,1].forEach(t=>svg.append(svgEl('text',{x:left+t*w,y:246,'text-anchor':t===0?'start':t===1?'end':'middle','font-size':14,fill:'#52677d'},f(max*t/24,1)+' วัน')));
    card.append(svg);
+   const jobs=maintenanceFor(unit,year).map(j=>j.label).join(' · ');if(jobs)card.append(element('p',jobs,'year-work'));
+   if(series.some(([,h])=>h===null))card.append(element('small','ข้อมูล AAH / PO / UO ไม่ครบ · ส่วนที่ไม่มีข้อมูลไม่แทนด้วยศูนย์','year-coverage'));
    if(!r.final)card.append(element('small','ข้อมูลสะสม '+r.months+'/12 เดือน','year-coverage'));
    pair.append(card);
   });
   group.append(pair);groups.append(group);
  });
- panel.append(groups,element('p','แต่ละปีใช้สเกลเดียวกัน · AAH สีน้ำเงิน / PO สีทอง / UO สีแดง / CAH สีน้ำเงินเข้ม · จำนวนวัน = ชั่วโมง ÷ 24 · UO ใช้ค่า U/P ในรายงาน · ประเภทงานที่ระบุว่าแผนหรือปีทดสอบคงสถานะตามต้นทาง','note'));
- host.append(panel);
+ panel.append(groups,element('p','แท่งสะสม AAH → PO → UO ตามชั่วโมงจริง · เส้นประแนวตั้งคือเป้าหมาย CAH · ทุกหน่วยและทุกปีใช้สเกลเดียวกัน · ป้ายตัวเลขจัดคนละระดับภายในแท่งเพื่อให้อ่านส่วน Outage ขนาดเล็กได้ · จำนวนวัน = ชั่วโมง ÷ 24','note'));host.append(panel);
 }
 const annualBeforeMaintenance=renderCHNAnnual;
 renderCHNAnnual=function(host,rows){annualBeforeMaintenance(host,rows);const r=rows.find(r=>r.year===chnYear)||rows.at(-1);if(r)maintenanceLine(host,eventUnit,r.year)};
@@ -130,5 +148,6 @@ table .tag,table .kind-label{font-size:.72rem}
 .c2-topic-unit .event-tools input,.c2-topic-unit .event-tools select,.c2-topic-unit .event-tools button{font-size:.78rem}
 @media(max-width:1000px){.availability-pair,.c2-topic-grid{grid-template-columns:1fr}}
 `;
+sizing.textContent+=`.availability-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px 0}.availability-controls select{font:inherit;padding:7px 12px;border:1px solid #cbd7e5;border-radius:8px;background:white}.availability-all{display:flex;align-items:center;gap:8px;cursor:pointer}.availability-all input{width:19px;height:19px;accent-color:#418bb4}.paired-year-chart text{pointer-events:none}`;
 document.head.append(sizing);
 if(records.length)render();
