@@ -95,7 +95,7 @@ renderCHNAnnual=function(host,rows){annualBeforeMaintenance(host,rows);const r=r
 renderCHN=function(){renderC2()};
 function renderC2(){
  const host=$('chnPanel');host.replaceChildren();$('unitTabs').hidden=true;
- const isC1=section==='chn',units=isC1?['CHN-C1']:c2Display==='C2'?['CHN-C21','CHN-C22']:[c2Display],years=[...new Set(records.filter(r=>units.includes(r.unit)).map(r=>r.year))].sort();
+ const isC1=section==='chn',units=isC1?['CHN-C1']:c2Display==='C2'?['CHN-C21','CHN-C22']:[c2Display],years=[...new Set([...records.filter(r=>units.includes(r.unit)).map(r=>r.year),...(typeof chnEvents==='undefined'?[]:chnEvents).filter(e=>units.includes(e.block)).flatMap(e=>{const start=+e.year,end=+e.end.slice(0,4);return Array.from({length:Math.max(1,end-start+1)},(_,i)=>String(start+i))})])].sort();
  if(!years.length){host.append(element('p','ยังไม่มีข้อมูล '+(isC1?'CHN-C1':'CHN-C2'),'empty'));return}
  if(!years.includes(chnYear))chnYear=years.at(-1);
  const control=element('div',undefined,'filters'),pick=element('select'),displayField=element('div',undefined,'unit-tabs plant-unit-tabs');
@@ -112,12 +112,14 @@ function renderC2(){
  years.slice().reverse().forEach(y=>pick.add(new Option(y,y)));pick.value=chnYear;
  pick.onchange=()=>{chnYear=pick.value;renderCHN()};
  control.append(element('strong','ปีรายละเอียด'),pick,floodControl());host.append(control);
- availabilityBars(host,units,years);
+ availabilityBars(host,units,years.filter(year=>records.some(r=>units.includes(r.unit)&&r.year===year)));
  const previousUnit=eventUnit,parts=[];
  try{
   units.forEach(unit=>{
    const side=element('section'),rows=records.filter(r=>r.unit===unit&&r.year===chnYear);
-   if(rows.length){eventUnit=unit;renderCHNAnnual(side,rows);renderCHNTop(side,rows[0])}
+   eventUnit=unit;
+   if(rows.length){renderCHNAnnual(side,rows);renderCHNTop(side,rows[0])}
+   else {const missing=annualPanel('ข้อมูลความพร้อมรายปี · '+chnYear);missing.append(element('p','มีข้อมูลเหตุการณ์ปีนี้ แต่ยังไม่มีรายงาน AAH/CAH รายปี จึงยังไม่คำนวณผลครบ CAH','note'));side.append(missing);const ev=groupFloodEvents(annualEvents(unit,chnYear),chnYear);renderAnnualTimeline(side,ev,chnYear);renderAnnualTable(side,ev,chnYear);renderCHNTop(side,null)}
    parts.push(side);
   });
  }finally{eventUnit=previousUnit}
