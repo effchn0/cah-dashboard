@@ -27,7 +27,7 @@ function summaryCAHSource(id,page){const source=summaryCAHData?.sources.find(s=>
 function summaryCAHAnnual(){
  const allowed=summaryCAHUnits(),legacy=summaryCAHData.annual.filter(r=>allowed.includes(r.unit)).map(r=>({...r,year:String(r.year),valid:Number.isFinite(r.cah)&&Number.isFinite(r.aah),final:+r.year<new Date().getFullYear()&&r.scope!=='COD partial',months:r.scope==='COD partial'||+r.year===2026?null:12,origin:'เอกสาร',gap:Math.max(0,r.cah-r.aah)}));
  const merged=new Map(legacy.map(r=>[r.unit+':'+r.year,r]));
- for(const r of records.filter(r=>allowed.includes(r.unit))){const prior=merged.get(r.unit+':'+r.year);merged.set(r.unit+':'+r.year,{...r,origin:'AAH Report ล่าสุด',prior,source_id:null,page:null})}
+ for(const r of records.filter(r=>allowed.includes(r.unit))){const prior=merged.get(r.unit+':'+r.year);merged.set(r.unit+':'+r.year,{...r,origin:'AAH Report ล่าสุด',prior,source_id:null,page:null,final:prior?.scope==='COD partial'?false:r.final,months:prior?.scope==='COD partial'?null:r.months})}
  return [...merged.values()].sort((a,b)=>+a.year-+b.year||a.unit.localeCompare(b.unit));
 }
 function summaryCAHTable(headers,rows,options={}){
@@ -100,7 +100,8 @@ function summaryCAHSourceChart(body){
 }
 function summaryCAHSourcePage(host,s){
  const source=summaryCAHSource(s.source_id,s.page),detail=element('details',undefined,'summary-source-page'),heading=element('summary',s.title);detail.append(heading,element('p',source,'note'));
- const tables=summaryCAHSourceTables(s.body),withoutTables=s.body.split('\nTable:')[0].split(/\nChart \(/)[0];
+ const tables=summaryCAHSourceTables(s.body);let withoutTables=s.body.split('\nTable:')[0].split(/\nChart \(/)[0];
+ if(tables.length){const lines=withoutTables.split('\n'),start=lines.findIndex(line=>tables[0][0].every(h=>line.includes(h)));if(start>=0)withoutTables=lines.slice(0,start).join('\n').trim()}
  detail.append(element('p',withoutTables,'summary-source-prose'));
  tables.forEach((rows,i)=>{const headers=rows[0],data=rows.slice(1).map(row=>row.map((c,j)=>{const n=summaryCAHNumeric(c);return n===null?c:/\(MW\)/.test(headers[j])&&Math.abs(n)>2000?String(c)+' · ตรวจสอบจุดทศนิยม':n}));detail.append(summaryCAHTable(headers,data,{heat:true}));
  const numericColumns=headers.map((_,j)=>j).filter(j=>j>0&&data.length<=24&&data.filter(r=>typeof r[j]==='number').length>=Math.max(2,data.length*.75));
