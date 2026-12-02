@@ -33,7 +33,7 @@ function unplannedMonthEvents(unit,year,month){
 function attachUnplannedTooltip(rect,unit,year,month,name,hours){
  rect.setAttribute('tabindex','0');rect.setAttribute('role','button');rect.setAttribute('aria-label',name+' '+year+' Unplanned Outage '+annualNumber(hours)+' ดูเหตุการณ์');rect.style.cursor='help';
  let timer;
- const hide=()=>{clearTimeout(timer);timer=setTimeout(()=>document.querySelector('#unplannedTooltip')?.remove(),180)};
+ const hide=()=>{clearTimeout(timer);const current=document.querySelector('#unplannedTooltip');timer=setTimeout(()=>current?.remove(),180)};
  const show=()=>{
   clearTimeout(timer);document.querySelector('#unplannedTooltip')?.remove();
   const tip=element('section',undefined,'unplanned-tooltip');tip.id='unplannedTooltip';tip.setAttribute('role','dialog');tip.setAttribute('aria-label','เหตุการณ์ Unplanned Outage '+name+' '+year);rect.setAttribute('aria-controls',tip.id);
