@@ -21,6 +21,7 @@ function renderCHN(){
  const host=$('chnPanel');host.replaceChildren();const rows=records.filter(r=>r.unit===eventUnit).sort((a,b)=>+a.year-+b.year);
  if(!rows.length){host.append(element('p','ยังไม่มีข้อมูล AAH / CAH สำหรับหน่วยนี้','empty'));return}
  if(!rows.some(r=>r.year===chnYear))chnYear=rows.at(-1).year;
+ const modes=element('div',undefined,'unit-tabs chn-modes');[['overview','ภาพรวมรายปี'],['annual','รายละเอียดรายปี']].forEach(([key,label])=>{const b=element('button',label,key===chnMode?'active':'');b.setAttribute('aria-pressed',String(key===chnMode));b.onclick=()=>{chnMode=key;renderCHN()};modes.append(b)});host.append(modes);if(chnMode==='annual'){renderCHNAnnual(host,rows);return}
  const panel=element('section',undefined,'panel'),hd=element('div',undefined,'heading');hd.append(element('h2','AAH เทียบ CAH · '+eventUnit),element('small','หน่วยเวลา: วันเทียบเท่า 24 ชั่วโมง'));panel.append(hd);
  const wrap=element('div',undefined,'chn-chart-scroll'),sv=svgEl('svg',{viewBox:'0 0 1150 '+(115+rows.length*78),role:'img','aria-label':'กราฟ AAH เทียบ CAH รายปีของ '+eventUnit,class:'chn-chart'});const left=82,width=800,top=58;
  const months=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
