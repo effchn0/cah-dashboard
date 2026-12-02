@@ -28,20 +28,20 @@ function availabilityBars(host,units,years){
  const rows=records.filter(r=>units.includes(r.unit)&&ordered.includes(r.year)),bounds=annualChartScale(rows,annualAxisCut);
  const controls=element('div',undefined,'availability-controls'),toggle=element('label',undefined,'availability-all'),box=element('input');box.type='checkbox';box.checked=annualAxisCut;box.setAttribute('aria-label','ตัดแกน Y เพื่อขยายช่วงบน');box.onchange=()=>{annualAxisCut=box.checked;render()};
  toggle.append(box,document.createTextNode('ตัดแกน Y เพื่อขยายช่วงบน'));controls.append(toggle,element('span',bounds.min?'แกน Y เริ่มที่ '+f(bounds.min,0)+' ชั่วโมง · ตัดช่วง 0–'+f(bounds.min,0)+' ชั่วโมง':'แสดงแกน Y เต็ม เริ่มที่ 0 ชั่วโมง','axis-range'));panel.append(controls);
- const slot=170,yearWidth=units.length*slot+24,left=85,bottom=350,plotHeight=240,chartWidth=left+18+ordered.length*yearWidth;
- const svg=svgEl('svg',{viewBox:'0 0 '+chartWidth+' 615',class:'continuous-years-chart',role:'img','aria-label':'แกน X ปี แกน Y ชั่วโมง · กราฟแท่งสะสม AAH PO UO และเป้าหมาย CAH'+(bounds.min?' ตัดแกนต่ำกว่า '+bounds.min+' ชั่วโมง':'')});
+ const slot=195,yearWidth=units.length*slot+24,left=92,bottom=430,plotHeight=320,chartWidth=left+18+ordered.length*yearWidth;
+ const svg=svgEl('svg',{viewBox:'0 0 '+chartWidth+' 740',width:chartWidth,height:740,class:'continuous-years-chart',role:'img','aria-label':'แกน X ปี แกน Y ชั่วโมง · กราฟแท่งสะสม AAH PO UO และเป้าหมาย CAH'+(bounds.min?' ตัดแกนต่ำกว่า '+bounds.min+' ชั่วโมง':'')});
  const yHour=h=>bottom-(h-bounds.min)/(bounds.max-bounds.min)*plotHeight;
- ordered.forEach((year,yi)=>svg.append(svgEl('rect',{x:left+yi*yearWidth,y:0,width:yearWidth-8,height:605,rx:10,fill:yi%2?'#f1edfb':'#eaf4fc',class:'year-band'})));
+ ordered.forEach((year,yi)=>svg.append(svgEl('rect',{x:left+yi*yearWidth,y:0,width:yearWidth-8,height:730,rx:10,fill:yi%2?'#f1edfb':'#eaf4fc',class:'year-band'})));
  svg.append(svgEl('text',{x:12,y:95,'font-size':14,fill:'#34516c'},'ชั่วโมง'),svgEl('line',{x1:left-8,x2:left-8,y1:110,y2:bottom,stroke:'#52677d'}));
- for(let i=0;i<=5;i++){const h=bounds.min+(bounds.max-bounds.min)*i/5,y=yHour(h);svg.append(svgEl('line',{x1:left-8,x2:chartWidth-18,y1:y,y2:y,stroke:'#cbd7e5','stroke-dasharray':i?'3 4':'none'}),svgEl('text',{x:left-16,y:y+4,'text-anchor':'end','font-size':12,fill:'#52677d'},f(h,0)))}
+ for(let i=0;i<=5;i++){const h=bounds.min+(bounds.max-bounds.min)*i/5,y=yHour(h);svg.append(svgEl('line',{x1:left-8,x2:chartWidth-18,y1:y,y2:y,stroke:'#cbd7e5','stroke-dasharray':i?'3 4':'none'}),svgEl('text',{x:left-16,y:y+4,'text-anchor':'end','font-size':14,fill:'#52677d'},f(h,0)))}
  if(bounds.min)svg.append(svgEl('path',{d:'M '+(left-14)+' '+(bottom-9)+' l 12 6 m -12 0 l 12 6',fill:'none',stroke:'#182d43','stroke-width':2,class:'axis-break'}));
  ordered.forEach((year,yi)=>{
   const gx=left+yi*yearWidth;
   units.forEach((unit,ui)=>{
    const cx=gx+12+slot*(ui+.5),w=112,x=cx-w/2,r=rows.find(r=>r.unit===unit&&r.year===year);
-   svg.append(svgEl('text',{x:cx,y:24,'text-anchor':'middle','font-size':16,'font-weight':700,fill:colors(unit)},unit.replace('CHN-','')));
+   svg.append(svgEl('text',{x:cx,y:24,'text-anchor':'middle','font-size':19,'font-weight':700,fill:colors(unit)},unit.replace('CHN-','')));
    const job=maintenanceFor(unit,year).map(j=>j.label).join(' · '),words=job.match(/.{1,20}(?:\s|$)|.{1,20}/g)||[];
-   words.slice(0,4).forEach((t,i)=>svg.append(svgEl('text',{x:cx,y:44+i*15,'text-anchor':'middle','font-size':12,fill:'#76582a'},t.trim())));
+   words.slice(0,4).forEach((t,i)=>svg.append(svgEl('text',{x:cx,y:48+i*17,'text-anchor':'middle','font-size':14,fill:'#76582a'},t.trim())));
    if(!r){svg.append(svgEl('text',{x:cx,y:220,'text-anchor':'middle','font-size':14,fill:'#64768b'},'ไม่มีข้อมูล'));return}
    let offset=0,overflow=0;
    [['AAH',r.aah,'#418bb4'],['PO',r.po,'#d3a34b'],['UO',r.up,'#ce6062']].forEach(([label,h,color])=>{
@@ -49,15 +49,15 @@ function availabilityBars(host,units,years){
     const height=h===null?0:Math.max(0,yHour(visibleLower)-yHour(visibleUpper)),y=yHour(visibleUpper);
     const text=label+' '+(h===null?'ไม่มีข้อมูล':annualNumber(h));
     if(h!==null){if(height>0){const rect=svgEl('rect',{x,y,width:w,height,fill:color,'data-series':label});rect.append(svgEl('title',{},unit+' '+year+' · '+text));svg.append(rect)}offset=upper}
-    const inside=h!==null&&height>=55,ty=inside?y+height/2-14:bottom+24+overflow++*49;
+    const inside=h!==null&&height>=70,ty=inside?y+height/2-16:bottom+28+overflow++*52;
     const lines=h===null?[label,'ไม่มีข้อมูล']:[label,f(h/24,2)+' วัน',f(h,2)+' ชม.'];
-    lines.forEach((line,i)=>svg.append(svgEl('text',{x:cx,y:ty+i*15,'text-anchor':'middle','font-size':12,'font-weight':600,fill:inside?(label==='PO'?'#302711':'white'):(label==='UO'?'#a53e43':'#315574'),class:inside?'segment-label-inside':'segment-label-below'},line)));
+    lines.forEach((line,i)=>svg.append(svgEl('text',{x:cx,y:ty+i*17,'text-anchor':'middle','font-size':14,'font-weight':600,fill:inside?(label==='PO'?'#302711':'white'):(label==='UO'?'#a53e43':'#315574'),class:inside?'segment-label-inside':'segment-label-below'},line)));
    });
    if(r.cah!==null&&r.cah>=bounds.min){const cy=yHour(r.cah),marker=svgEl('line',{x1:x-8,x2:x+w+8,y1:cy,y2:cy,stroke:'#152b42','stroke-width':2,'stroke-dasharray':'6 3',class:'cah-marker'});marker.append(svgEl('title',{},unit+' '+year+' CAH '+annualNumber(r.cah)));svg.append(marker)}
-   svg.append(svgEl('text',{x:cx,y:565,'text-anchor':'middle','font-size':12,fill:'#152b42'},'CAH '+f(r.cah,2)+' ชม.'));
-   if(!r.final)svg.append(svgEl('text',{x:cx,y:544,'text-anchor':'middle','font-size':11,fill:'#64768b'},'สะสม '+r.months+'/12 เดือน'));
+   svg.append(svgEl('text',{x:cx,y:675,'text-anchor':'middle','font-size':14,fill:'#152b42'},'CAH '+f(r.cah,2)+' ชม.'));
+   if(!r.final)svg.append(svgEl('text',{x:cx,y:650,'text-anchor':'middle','font-size':12,fill:'#64768b'},'สะสม '+r.months+'/12 เดือน'));
   });
-  svg.append(svgEl('text',{x:gx+(yearWidth-8)/2,y:593,'text-anchor':'middle','font-size':18,'font-weight':700,fill:'#182d43'},year));
+  svg.append(svgEl('text',{x:gx+(yearWidth-8)/2,y:715,'text-anchor':'middle','font-size':22,'font-weight':700,fill:'#182d43'},year));
  });
  const scroll=element('div',undefined,'continuous-years-scroll');scroll.append(svg);panel.append(scroll,element('p','แกน X = ปี · แกน Y = ชั่วโมง · C2 รวมแสดง C21 และ C22 คู่กันปีละ 2 แท่ง ส่วน C1 หรือหน่วยเดี่ยวปีละ 1 แท่ง · สะสม AAH → PO → UO · เส้นประ = CAH · เมื่อตัดแกน ความสูงแสดงเฉพาะช่วงที่เหลือ แต่ตัวเลขยังเป็นยอดจริงทั้งหมด','note'));host.append(panel);
 }
@@ -159,6 +159,6 @@ sizing.textContent+=`.availability-pair.availability-single-year{grid-template-c
 sizing.textContent+=`.continuous-years-scroll{overflow-x:auto;padding:12px}.continuous-years-chart{display:block;width:100%;min-width:1100px;height:auto;max-height:none}`;
 sizing.textContent+=`.c2-topic-grid.c2-only{grid-template-columns:minmax(0,1fr)}.c2-only .cards{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.c2-only .event-tools input{flex-basis:260px}`;
 sizing.textContent+=`.plant-unit-tabs{margin:4px 0 16px;display:flex;gap:10px;flex-wrap:wrap}.plant-unit-tabs button{padding:10px 20px;min-width:90px;font-size:1rem}.plant-unit-tabs button[aria-selected=true]{font-weight:700}`;
-sizing.textContent+=`.c2-topic-grid .card{padding:8px 11px;border-radius:10px}.c2-topic-grid .card strong{font-size:.95rem}.c2-topic-grid .card .annual-value{font-size:1.35rem;margin:2px 0;line-height:1.3}.c2-topic-grid .card small{font-size:.8rem}.c2-topic-grid .cards{gap:8px;margin-bottom:4px}.c2-topic-grid{padding:12px}.fit-event-table th,.fit-event-table th button{font-size:.68rem;line-height:1.3;padding:6px 3px}.axis-range{font-size:.85rem;color:#52677d}.continuous-years-chart{min-width:1100px}`;
+sizing.textContent+=`.c2-topic-grid .card{padding:8px 11px;border-radius:10px}.c2-topic-grid .card strong{font-size:.95rem}.c2-topic-grid .card .annual-value{font-size:1.35rem;margin:2px 0;line-height:1.3}.c2-topic-grid .card small{font-size:.8rem}.c2-topic-grid .cards{gap:8px;margin-bottom:4px}.c2-topic-grid{padding:12px}.fit-event-table th,.fit-event-table th button{font-size:.68rem;line-height:1.3;padding:6px 3px}.axis-range{font-size:.85rem;color:#52677d}`;
 document.head.append(sizing);
 if(records.length)render();
