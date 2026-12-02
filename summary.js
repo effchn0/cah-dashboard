@@ -184,17 +184,45 @@ function summaryCAHImpactEventRows(pages){
  return result;
 }
 /* Six-page CAH Impact view: all report content comes from Summary_Sections in CAH DB. */
+
+let cahImpactUnit='CHN-C2';
+function renderCAHImpactC1(host){
+ const prior=summaryCAHUnit;let rows;
+ try{summaryCAHUnit='CHN-C1';rows=summaryCAHAnnual()}finally{summaryCAHUnit=prior}
+ const card=(title)=>{const p=element('section',undefined,'impact-page'),cap=element('div',undefined,'impact-page-cap');cap.append(element('h2',title));p.append(cap);const body=element('div',undefined,'impact-page-content');p.append(body);host.append(p);return body};
+ const annual=card('CHN-C1 · ผล CAH / AAH รายปี');
+ annual.append(summaryCAHTable(['ปี','CAH (ชม.)','AAH (ชม.)','P/O (ชม.)','U/P (ชม.)','ขาด CAH (ชม.)','ผล'],rows.map(r=>[r.year,r.cah,r.aah,r.po,r.up,r.valid?Math.max(0,r.cah-r.aah):null,!r.final?'ระหว่างปี / ไม่ครบปี':!r.valid?'ไม่มีค่าเปรียบเทียบ':r.aah>=r.cah?'ครบ CAH':'ไม่ครบ CAH']),{heat:true}));
+ const complete=rows.filter(r=>r.final&&r.valid),failed=complete.filter(r=>r.aah<r.cah);
+ annual.append(element('p','ปีสมบูรณ์ '+complete.length+' ปี · ครบ CAH '+(complete.length-failed.length)+' ปี · ไม่ครบ '+failed.length+' ปี · ขาดรวม '+f(failed.reduce((s,r)=>s+Math.max(0,r.cah-r.aah),0),2)+' ชม.','note'));
+ annual.append(summaryCAHChart('CAH เทียบ AAH · CHN-C1',rows.map(r=>r.year),[{name:'CAH',color:'#233e60',values:rows.map(r=>r.cah)},{name:'AAH',color:'#418bb4',values:rows.map(r=>r.aah)}]));
+ const detail=card('CHN-C1 · เหตุการณ์ในปีที่ CAH ไม่ครบ'),eventRows=[];
+ for(const r of failed){
+  const ev=annualEvents('CHN-C1',r.year).filter(e=>eventKind(e)==='unplan').sort((a,b)=>b.yearHours-a.yearHours).slice(0,5);
+  if(!ev.length)eventRows.push(['CHN-C1',r.year,r.gap,'ไม่พบ Event ในฐานข้อมูล','—','ยังไม่ยืนยัน']);
+  for(const e of ev)eventRows.push([e.unit,r.year,r.gap,e.description+' [NO '+e.id+']',e.type+' / '+f(e.yearHours,2)+' ชม.','ยังไม่ยืนยัน']);
+ }
+ detail.append(element('p','แสดง 5 รายการ Unplanned ที่มีชั่วโมงสูงสุดต่อปี โดยตัดช่วงเหตุการณ์ให้ตรงปี · ขาด CAH เป็นยอดรายปีซ้ำเพื่ออ้างอิง ไม่ใช่ยอดของแต่ละเหตุการณ์','note'),summaryCAHTable(['หน่วย','ปี','ขาด CAH (ชม.)','เหตุการณ์เด่นและเลข NO','รหัส / ชั่วโมง','ปัจจัย'],eventRows,{heat:true}));
+ const reconcile=card('CHN-C1 · กระทบยอดและข้อจำกัดการเชื่อมเหตุการณ์');
+ reconcile.append(element('p','C11 / C12 / C10 อาจเกิดเหตุซ้อนกัน ชั่วโมง Event คงแยกรายเครื่อง จึงไม่รวมเป็น U/P ของบล็อก และไม่จัดสรรชั่วโมงขาด CAH ให้แต่ละเหตุโดยอัตโนมัติ ต้องยืนยันเกณฑ์ Derating ข้อยกเว้น และหลักฐานปิดงานก่อนสรุปสาเหตุ','summary-callout'));
+ const partial=rows.filter(r=>!r.final);
+ reconcile.append(summaryCAHTable(['หน่วย','ปี','CAH','AAH','AAH − CAH','เดือนข้อมูล'],partial.map(r=>['CHN-C1',r.year,r.cah,r.aah,r.valid?r.aah-r.cah:null,r.months==null?'ไม่ครบปี':r.months+'/12']),{heat:true}));
+ if(typeof chnEventError!=='undefined'&&chnEventError)detail.append(element('p',chnEventError,'error'));
+}
+
 function renderCAHImpact(){
  const host=$('chnPanel');
  host.replaceChildren();host.hidden=false;
  $('standardAnalysis').hidden=true;$('eventPanel').hidden=true;$('unitTabs').hidden=true;document.querySelector('.filters').hidden=true;
- $('title').textContent='CAH Annual Impact · C21 / C22';
+ $('title').textContent='CAH Annual Impact · '+cahImpactUnit;
+ const tabs=element('div',undefined,'unit-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','หน่วยผลิต CAH Impact');
+ ['CHN-C1','CHN-C2'].forEach(unit=>{const b=element('button',unit,unit===cahImpactUnit?'active':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',String(unit===cahImpactUnit));b.onclick=()=>{cahImpactUnit=unit;renderCAHImpact()};tabs.append(b)});host.append(tabs);
  $('intro').textContent='รายงานวิเคราะห์ 6 หน้าในรูปแบบเว็บ · แสดงจากข้อมูลที่จัดเก็บไว้ใน CAH DB';
  if(!summaryCAHData){
   host.append(element('p',summaryCAHError?'อ่าน CAH DB ไม่สำเร็จ: '+summaryCAHError:'กำลังอ่านข้อมูลรายงานจาก CAH DB…','summary-callout'));
   if(summaryCAHError){const retry=element('button','ลองใหม่');retry.onclick=()=>loadSummaryCAH(true);host.append(retry)}
   return;
  }
+ if(cahImpactUnit==='CHN-C1'){renderCAHImpactC1(host);return}
  const source=summaryCAHData.sources.find(s=>/CHN-C2_CAH_Annual_Impact/.test(s.name||''));
  const sourceId=source?.source_id;
  const pages=summaryCAHData.sections.filter(s=>s.source_id===sourceId&&Number(s.page)>=1&&Number(s.page)<=6).sort((a,b)=>Number(a.page)-Number(b.page));
@@ -236,7 +264,7 @@ const summaryCAHRenderForImpact=render;
 render=function(){if(section==='cah-impact'){renderCAHImpact();return}summaryCAHRenderForImpact()};
 const cahImpactNav=element('button','CAH Impact');
 cahImpactNav.dataset.section='cah-impact';
-cahImpactNav.append(element('span','รายงานเว็บ · 6 หน้า'));
+cahImpactNav.append(element('span','CHN-C1 / CHN-C2'));
 cahImpactNav.onclick=()=>selectSection('cah-impact');
 summaryCAHNav.after(cahImpactNav);
 const cahImpactStyle=element('style');
