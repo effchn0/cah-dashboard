@@ -6,3 +6,5 @@
 .unplanned-tooltip{position:fixed;z-index:1000;background:white;color:#182d43;border:1px solid #d9a2a2;border-radius:12px;box-shadow:0 12px 40px #172d4433;max-height:calc(100vh - 24px);overflow:auto;padding:14px;font-size:14px;line-height:1.55}.unplanned-tip-head{display:flex;justify-content:space-between;align-items:start;gap:12px}.unplanned-tip-head strong{font-size:16px;color:#a63d35}.unplanned-tip-head button{padding:0 8px;font-size:21px;line-height:1.3}.unplanned-tip-total{font-weight:650}.unplanned-tip-list{max-height:48vh;overflow:auto}.unplanned-tip-list article{border-top:1px solid #e3e9f0;padding:12px 0}.unplanned-tip-list p{margin:5px 0}.unplanned-tip-list small,.unplanned-tip-note{color:#64768b;font-size:13px}.unplanned-tip-note{border-top:1px solid #e3e9f0;padding-top:10px}
 
 .annual-month-chart text{pointer-events:none}
+
+.flood-toggle{display:flex;align-items:center;gap:9px;font-size:15px;margin:0 0 18px;cursor:pointer}.flood-toggle input{width:19px;height:19px;accent-color:#25836d}
