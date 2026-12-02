@@ -223,6 +223,7 @@ function renderCAHImpact(){
   return;
  }
  if(cahImpactUnit==='CHN-C1'){renderCAHImpactC1(host);return}
+ if(cahImpactUnit==='CHN-C2'&&typeof renderCAHImpactC2==='function'){renderCAHImpactC2(host);return}
  const source=summaryCAHData.sources.find(s=>/CHN-C2_CAH_Annual_Impact/.test(s.name||''));
  const sourceId=source?.source_id;
  const pages=summaryCAHData.sections.filter(s=>s.source_id===sourceId&&Number(s.page)>=1&&Number(s.page)<=6).sort((a,b)=>Number(a.page)-Number(b.page));
