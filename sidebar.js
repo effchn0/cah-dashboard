@@ -3,7 +3,7 @@
  const layout=document.querySelector('.layout'),nav=layout?.querySelector('aside nav');
  if(!layout||!nav)return;
  const release=document.querySelector('meta[name="cah-version"]')?.content||'Version unavailable';const revision=document.querySelector('meta[name="cah-revision"]')?.content||'';
- const version=document.createElement('a');version.className='sidebar-version';version.textContent=release;version.title=release+(revision?' · '+revision:'');version.setAttribute('aria-label',version.title);if(revision){version.href='https://github.com/effchn0/cah-dashboard/commit/'+revision;version.target='_blank';version.rel='noopener noreferrer'}layout.querySelector('aside').append(version);
+ const version=document.createElement('a');version.className='sidebar-version';const uploaded=document.querySelector('meta[name="cah-uploaded"]')?.content||'';const stamp=uploaded?new Date(uploaded):null;const uploadText=stamp&&Number.isFinite(stamp.getTime())?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(stamp)+' น.':'';const vText=document.createElement('span');vText.textContent=release;version.append(vText);if(uploadText){const t=document.createElement('span');t.className='sidebar-upload-time';t.textContent=uploadText;version.append(t)}version.title=release+(uploadText?' · Upload '+uploadText+' (ICT)':'')+(revision?' · '+revision:'');version.setAttribute('aria-label',version.title);if(revision){version.href='https://github.com/effchn0/cah-dashboard/commit/'+revision;version.target='_blank';version.rel='noopener noreferrer'}layout.querySelector('aside').append(version);
 
  const paths={
   summary:'M4 3h12l4 4v14H4z M16 3v5h4 M8 12h8 M8 16h8',
@@ -19,6 +19,7 @@
  const toggle=document.createElement('button');toggle.type='button';toggle.className='sidebar-toggle';toggle.append(icon('M4 4h16v16H4z M9 4v16 M16 9l-3 3 3 3'));nav.prepend(toggle);
  if(!nav.id)nav.id='dashboard-navigation';toggle.setAttribute('aria-controls',nav.id);
  const css=document.createElement('style');css.textContent=`
+ .sidebar-version span{display:block}.sidebar-upload-time{font-weight:600;white-space:nowrap}.layout.sidebar-collapsed .sidebar-upload-time{font-size:9px}
  .sidebar-version{position:fixed;bottom:8px;left:8px;max-width:190px;padding:3px 6px;background:#f5f8fc;color:#52677d;border:1px solid #dce5ef;border-radius:5px;font-size:10px;line-height:1.3;text-decoration:none;z-index:20;overflow-wrap:anywhere}.layout.sidebar-collapsed .sidebar-version{max-width:48px;font-size:9px;word-break:break-all}.layout>aside{padding-bottom:54px}@media(max-width:760px){.sidebar-version{position:static;display:block;width:max-content;max-width:100%!important;margin-top:5px}.layout.sidebar-collapsed .sidebar-version{font-size:10px;word-break:normal}}
  .layout>aside nav button[data-section]{display:flex;align-items:center;gap:9px;min-width:0}
  .layout>aside nav .sidebar-label{min-width:0;overflow-wrap:anywhere}
