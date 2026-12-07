@@ -1,8 +1,7 @@
 /* Summary CAH: authenticated database-driven analyses and source pages. */
-let summaryCAHData=null,summaryCAHLoading=null,summaryCAHError='',summaryCAHUnit='C2',summaryCAHTopic='ภาพรวม',summaryCAHSearch='',summaryCAHPage=0;
+let summaryCAHData=null,summaryCAHLoading=null,summaryCAHError='',summaryCAHUnit='C2';
 const SUMMARY_CAH_SHEETS={sources:26000301,sections:26000302,annual:26000303,contract:26000304,maintenance:26000305,inventory:26000306};
-const summaryCAHArchiveCache=new Map();let summaryCAHArchiveId='',summaryCAHArchivePage=0,summaryCAHArchiveBusy=false,summaryCAHArchiveError='';
-function clearSummaryCAH(){if(typeof annualPlanRows!=='undefined')annualPlanRows=[];summaryCAHData=null;summaryCAHError='';summaryCAHArchiveCache.clear()}
+function clearSummaryCAH(){if(typeof annualPlanRows!=='undefined')annualPlanRows=[];summaryCAHData=null;summaryCAHError=''}
 async function loadSummaryCAH(force=false){
  if(summaryCAHLoading)return summaryCAHLoading;
  if(summaryCAHData&&!force)return summaryCAHData;
@@ -44,45 +43,52 @@ function summaryCAHChart(title,categories,series){
  categories.forEach((category,i)=>{const slot=step*.8/series.length;series.forEach((s,j)=>{const value=s.values[i];if(!Number.isFinite(value))return;const w=Math.min(30,slot*.85),x=left+step*i+step*.1+slot*(j+.5)-w/2,rect=svgEl('rect',{x,y:Math.min(y(value),zero),width:w,height:Math.max(.5,Math.abs(y(value)-zero)),fill:s.color});rect.append(svgEl('title',{},category+' · '+s.name+' '+f(value,3)));svg.append(rect)});const label=svgEl('text',{x:left+step*(i+.5),y:309,'text-anchor':'middle','font-size':13,fill:'#34516c'},category);if(String(category).length>12){label.setAttribute('textLength',Math.max(24,step-5));label.setAttribute('lengthAdjust','spacingAndGlyphs')}svg.append(label)});
  const legend=element('div',undefined,'legend');series.forEach(s=>{const label=element('span','● '+s.name);label.style.color=s.color;legend.append(label)});panel.append(svg,legend);return panel;
 }
-let summaryOnePageYear='';
 function summaryCAHOverview(host){
- const previous=summaryCAHUnit,rows=[];
- try{for(const unit of ['CHN-C1','CHN-C21','CHN-C22']){summaryCAHUnit=unit;rows.push(...summaryCAHAnnual())}}finally{summaryCAHUnit=previous}
- const years=[...new Set(rows.map(r=>String(r.year)))].sort((a,b)=>+b-+a);
- if(!years.length){host.append(element('p','ไม่มีข้อมูล CAH รายปี','note'));return}
- if(!years.includes(summaryOnePageYear))summaryOnePageYear=years[0];
- const controls=element('div',undefined,'unit-tabs'),pick=element('select');pick.setAttribute('aria-label','ปีสรุป CAH');years.forEach(y=>pick.add(new Option(y,y)));pick.value=summaryOnePageYear;pick.onchange=()=>{summaryOnePageYear=pick.value;renderSummaryCAH()};controls.append(element('strong','One Page Summary · ปี'),pick);host.append(controls);
- const grid=element('div',undefined,'summary-one-page'),finite=Number.isFinite,fmt=v=>finite(v)?f(v,2):'—',valid=r=>r&&r.valid&&finite(r.cah)&&r.cah>0&&finite(r.aah),gap=r=>Math.max(0,r.cah-r.aah);
- for(const [title,units] of [['CHN-C1',['CHN-C1']],['CHN-C2',['CHN-C21','CHN-C22']],['C21',['CHN-C21']],['C22',['CHN-C22']]]){
-  const all=rows.filter(r=>units.includes(r.unit)),selected=units.map(u=>all.find(r=>r.unit===u&&String(r.year)===summaryOnePageYear)),paired=units.length===2;
-  const comparable=selected.every(valid),closed=comparable&&selected.every(r=>r.final),sum=k=>selected.every(r=>r&&finite(r[k]))?selected.reduce((n,r)=>n+r[k],0):null,short=comparable?selected.reduce((n,r)=>n+gap(r),0):null;
-  const card=element('section',undefined,'summary-kpi'),heading=element('div',undefined,'one-page-heading');
-  heading.append(element('h2',title),element('span',!comparable?'ข้อมูลไม่ครบ':!closed?'ระหว่างปี / ไม่ครบปี':short>0?'ไม่ครบ CAH':'ครบ CAH','tag '+(!closed?'partial':short>0?'no':'yes')));
-  card.append(heading,element('small',summaryOnePageYear+' · '+(paired?'หน่วย-ชั่วโมง':'ชั่วโมง')));
-  const stats=element('div',undefined,'one-page-stats');
-  for(const [label,value] of [['CAH',sum('cah')],['AAH',sum('aah')],['POH',sum('po')],['UOH',sum('up')],['ขาด CAH',short]]){const cell=element('div');cell.append(element('small',label),element('b',fmt(value)));stats.append(cell)}
-  card.append(stats);
-  const ratio=comparable?sum('aah')/sum('cah')*100:null;card.append(element('p','AAH / CAH: '+(ratio===null?'—':f(ratio,1)+'%')));
-  card.append(element('p','Scope: '+units.map(u=>(paired?u.replace('CHN-','')+': ':'')+(maintenanceFor(u,summaryOnePageYear).map(j=>j.label).join(' · ')||'ยังไม่ระบุ')).join(' | ')));
-  const history=all.filter(r=>r.final&&valid(r)),failed=history.filter(r=>gap(r)>0);
-  card.append(element('p','ย้อนหลัง: ครบ '+(history.length-failed.length)+' / '+history.length+' · ไม่ครบ '+failed.length+' '+(paired?'หน่วย-ปี':'ปี')),element('small','ปีที่ไม่ครบ: '+(failed.map(r=>r.year+(paired?' '+r.unit.replace('CHN-',''):'')).join(' · ')||'—')));
-  grid.append(card)
+ const previous=summaryCAHUnit,all=[];
+ try{for(const unit of ['CHN-C1','CHN-C21','CHN-C22']){summaryCAHUnit=unit;all.push(...summaryCAHAnnual())}}finally{summaryCAHUnit=previous}
+ const num=Number.isFinite,valid=r=>r&&r.valid&&num(r.cah)&&num(r.aah),gap=r=>Math.max(0,r.cah-r.aah),fmt=v=>num(v)?f(v,0):'—';
+ const grid=element('div',undefined,'lifetime-grid');
+ const models=[['CHN-C1','CHN-C1'],['CHN-C2','C2'],['C21','CHN-C21'],['C22','CHN-C22']];
+ for(const [title,unit] of models){
+  const paired=unit==='C2',units=paired?['CHN-C21','CHN-C22']:[unit],source=all.filter(r=>units.includes(r.unit)),years=[...new Set(source.map(r=>String(r.year)))].sort((a,b)=>+a-+b);
+  const recordsByYear=years.map(year=>{
+   const rs=units.map(u=>source.find(r=>r.unit===u&&String(r.year)===year)),present=rs.every(Boolean);
+   const mean=k=>present&&rs.every(r=>num(r[k]))?rs.reduce((n,r)=>n+r[k],0)/units.length:null;
+   const comparable=present&&rs.every(valid),final=comparable&&rs.every(r=>r.final);
+   const matched= !paired||!present?present:(rs.every(r=>r.final)||((rs[0].months!=null&&rs[0].months===rs[1].months)||(rs.every(r=>r.prior?.scope==='COD partial'||r.scope==='COD partial'))));
+   return {year,rs,cah:mean('cah'),aah:mean('aah'),po:mean('po'),up:mean('up'),valid:comparable&&matched,final:final&&matched,matched};
+  });
+  const closed=recordsByYear.filter(r=>r.final&&r.valid),failed=closed.filter(r=>gap(r)>0),met=closed.length-failed.length,rate=closed.length?100*met/closed.length:null,avg=k=>closed.length&&closed.every(r=>num(r[k]))?closed.reduce((n,r)=>n+r[k],0)/closed.length:null;
+  const totalGap=closed.length?failed.reduce((n,r)=>n+gap(r),0):null,worst=failed.slice().sort((a,b)=>gap(b)-gap(a))[0];
+  const card=element('section',undefined,'lifetime-card'),head=element('div',undefined,'lifetime-head');
+  head.append(element('div',title,'lifetime-title'),element('span',years.length?years[0]+' – '+years.at(-1):'ไม่มีข้อมูล','lifetime-period'));card.append(head);
+  card.append(element('p',paired?'ค่าเฉลี่ย C21 + C22 รายปี · เฉพาะช่วงข้อมูลตรงกัน':'ตั้งแต่ปีแรกที่มีข้อมูลถึงปีล่าสุด','lifetime-caption'));
+  const hero=element('div',undefined,'lifetime-hero'),ring=element('div',undefined,'lifetime-ring');ring.style.setProperty('--achievement',(rate??0)+'%');ring.append(element('strong',rate===null?'—':f(rate,0)+'%'));
+  const outcome=element('div');outcome.append(element('small','ความสำเร็จ CAH · ปีสมบูรณ์'),element('h3',met+' / '+closed.length+' ปี'),element('span','ครบ '+met+' ปี','tag yes'),element('span','ไม่ครบ '+failed.length+' ปี','tag no'));hero.append(ring,outcome);card.append(hero);
+  const stats=element('div',undefined,'lifetime-stats');
+  for(const [label,value] of [['CAH เฉลี่ย',avg('cah')],['AAH เฉลี่ย',avg('aah')],['POH เฉลี่ย',avg('po')],['UOH เฉลี่ย',avg('up')],['ขาดสะสม',totalGap]]){const cell=element('div');cell.append(element('small',label),element('b',fmt(value)),element('small','ชม.'));stats.append(cell)}card.append(stats);
+  const plot=element('div',undefined,'lifetime-trend');plot.append(element('h3','CAH / AAH · แนวโน้มตั้งแต่เริ่มเดินเครื่อง'));
+  const w=Math.max(640,years.length*46+64),h=210,left=46,right=12,top=22,bottom=150,step=(w-left-right)/Math.max(1,years.length),x=i=>left+step*(i+.5),topV=Math.max(9000,...recordsByYear.flatMap(r=>[r.cah,r.aah,(r.aah??0)+(r.po??0)+(r.up??0)]).filter(num)),y=v=>bottom-v/topV*(bottom-top);
+  const svg=svgEl('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':title+' CAH AAH POH UOH รายปี'});
+  [0,4000,8000].forEach(v=>svg.append(svgEl('line',{x1:left,x2:w-right,y1:y(v),y2:y(v),stroke:'#e4ebf2'}),svgEl('text',{x:left-5,y:y(v)+4,'text-anchor':'end','font-size':10,fill:'#64748b'},f(v,0))));
+  let line='',open=false;
+  recordsByYear.forEach((r,i)=>{
+   const xx=x(i),bw=step*.72;
+   if(r.valid){let off=0;for(const [k,c] of [['aah','#418bb4'],['po','#d3a34b'],['up','#ce6062']]){if(!num(r[k]))break;const rect=svgEl('rect',{x:xx-bw/2,y:y(off+r[k]),width:bw,height:Math.max(0,y(off)-y(off+r[k])),fill:c});rect.append(svgEl('title',{},r.year+' '+k.toUpperCase()+' '+f(r[k],2)+' ชม.'));svg.append(rect);off+=r[k]}
+   line+=(open?' L ':' M ')+xx+' '+y(r.cah);open=true}else open=false;
+   svg.append(svgEl('text',{x:xx,y:bottom+15,'text-anchor':'middle','font-size':10,fill:'#34516c'},r.year),svgEl('circle',{cx:xx,cy:bottom+29,r:4,fill:!r.final?'#9ca3af':gap(r)>0?'#ce6062':'#26836d'}));
+  });
+  if(line)svg.append(svgEl('path',{d:line,fill:'none',stroke:'#152b42','stroke-width':2,'stroke-dasharray':'4 2'}));
+  plot.append(svg,element('p','● AAH   ● POH   ● UOH   ┄ CAH  |  จุด: เขียว ครบ · แดง ไม่ครบ · เทา ไม่สมบูรณ์','lifetime-caption'));card.append(plot);
+  const impact=element('div',undefined,'lifetime-impact');impact.append(element('strong','ปีที่ไม่ครบ CAH'),element('p',failed.length?failed.map(r=>r.year+' ('+fmt(gap(r))+')').join(' · '):'—'),element('small',worst?'ขาดสูงสุด '+worst.year+' · '+fmt(gap(worst))+' ชม.':'ไม่มีผลขาดในปีสมบูรณ์ที่มีข้อมูล'));card.append(impact);
+  const jobs=element('div',undefined,'lifetime-jobs');jobs.append(element('h3','Maintenance Scope'));
+  const timeline=element('div',undefined,'lifetime-timeline');
+  for(const yr of years){const labels=units.flatMap(u=>maintenanceFor(u,yr).map(j=>(paired?u.replace('CHN-','')+' ':'')+j.label));if(labels.length){const item=element('div');item.append(element('b',yr),element('span',labels.join(' · ')));timeline.append(item)}}
+  if(!timeline.children.length)timeline.append(element('span','ยังไม่มี Scope'));jobs.append(timeline);card.append(jobs);
+  const latest=recordsByYear.at(-1);if(latest&&!latest.final)card.append(element('p','ล่าสุด '+latest.year+' · '+(latest.valid?'AAH '+fmt(latest.aah)+' / CAH '+fmt(latest.cah)+' ชม. (ผลสะสม)':'ข้อมูลไม่ครบหรือช่วงข้อมูลไม่ตรงกัน'),'lifetime-caption'));
+  grid.append(card);
  }
- host.append(grid,element('p','CHN-C2 รวมหน่วย-ชั่วโมงของ C21 และ C22 โดยไม่หักกลบส่วนขาด · ไม่นับปี COD และปีไม่ครบในการสรุปย้อนหลัง','note'));
-}
-function summaryCAHHistory(host){
- const rows=summaryCAHAnnual(),years=[...new Set(rows.map(r=>r.year))],units=summaryCAHUnits(),palette=['#418bb4','#9167b5'];
- host.append(summaryCAHChart('AAH เทียบ CAH รายปี (ชั่วโมง)',years,units.flatMap((unit,i)=>[{name:unit.replace('CHN-','')+' AAH',color:palette[i],values:years.map(year=>rows.find(r=>r.year===year&&r.unit===unit)?.aah??null)},{name:unit.replace('CHN-','')+' CAH',color:i?'#c0a9d6':'#97bdd3',values:years.map(year=>rows.find(r=>r.year===year&&r.unit===unit)?.cah??null)}])));
- const p=annualPanel('ชั่วโมงความพร้อมและ Outage ตั้งแต่ COD');p.append(summaryCAHTable(['ปี','หน่วย','CAH','AAH','POH','UOH','AAH − CAH','ขาด CAH','สถานะ / แหล่งข้อมูล'],rows.map(r=>[r.year,r.unit.replace('CHN-',''),r.cah,r.aah,r.po,r.up,r.valid?r.aah-r.cah:null,r.valid?Math.max(0,r.cah-r.aah):null,(r.final?(r.aah>=r.cah?'ครบ CAH':'ไม่ครบ CAH'):'ข้อมูลบางช่วง')+' · '+r.origin]),{heat:true}));host.append(p);
- const avg=annualPanel('ภาพรวมเฉลี่ยสองหน่วยตามปี');avg.append(summaryCAHTable(['ปี','CAH เฉลี่ย','AAH เฉลี่ย','ส่วนต่างเฉลี่ย','จำนวนหน่วย'],years.map(year=>{const rs=rows.filter(r=>r.year===year);return [year,rs.reduce((s,r)=>s+(r.cah??0),0)/rs.length,rs.reduce((s,r)=>s+(r.aah??0),0)/rs.length,rs.reduce((s,r)=>s+(r.aah-r.cah),0)/rs.length,String(rs.length)]}),{heat:true}),element('p','ค่าเฉลี่ยคำนวณเฉพาะหน่วยที่เลือกในปีเดียวกัน · ปีปัจจุบันยังเป็นยอดสะสม ไม่สรุปผลสิ้นปี','note'));host.append(avg);
- host.append(summaryCAHChart('Planned / Unplanned Outage รายปี (ชั่วโมง)',years,units.flatMap((unit,i)=>[{name:unit.replace('CHN-','')+' POH',color:i?'#e5bf73':'#d3a34b',values:years.map(year=>rows.find(r=>r.year===year&&r.unit===unit)?.po??null)},{name:unit.replace('CHN-','')+' UOH',color:i?'#e59a9b':'#ce6062',values:years.map(year=>rows.find(r=>r.year===year&&r.unit===unit)?.up??null)}])));
-}
-function summaryCAHPlan(host){
- const units=summaryCAHUnits(),plans=summaryCAHData.contract.filter(r=>units.includes(r.unit)&&Number(r.year)>=2027),jobs=summaryCAHData.maintenance.filter(r=>units.includes(r.unit)),years=[...new Set(jobs.map(r=>String(r.year)))].sort();
- host.append(element('p','แยก POH ตามสัญญา Table I Rev.02 กับแผนซ่อมล่าสุด · ปี ค.ศ.ของแผนสัญญาเป็นการจับคู่ตามลำดับ CY ต้องตรวจวันเริ่ม–สิ้นสุด Contract Year ก่อนใช้ Settlement · CY26 เป็นงวดไม่เต็มปี','summary-callout'));
- host.append(summaryCAHChart('แผนซ่อมล่าสุดรายปี (ชั่วโมง)',years,units.map((unit,i)=>({name:unit.replace('CHN-',''),color:i?'#9167b5':'#418bb4',values:years.map(year=>jobs.find(r=>String(r.year)===year&&r.unit===unit)?.hours??null)}))));
- const p=annualPanel('แผนซ่อมล่าสุดเทียบแผนสัญญา');p.append(summaryCAHTable(['ปี*','CY','หน่วย','Scope งาน','POH แผนซ่อม','POH สัญญา','แผนซ่อม − สัญญา','CAH สัญญา','APR1','APR2'],plans.map(r=>{const job=jobs.find(j=>j.unit===r.unit&&j.year===r.year);return [String(r.year),String(r.cy),r.unit.replace('CHN-',''),job?.job||'—',job?.hours??null,r.po,Number.isFinite(job?.hours)&&Number.isFinite(r.po)?job.hours-r.po:null,r.cah,r.apr1,r.apr2]}),{heat:true}),element('p','APR1/APR2: บาท/kW ตามเอกสาร · ช่องว่างไม่แทนศูนย์ · ผลบวกระยะเวลาสองหน่วยเป็นหน่วย-ชั่วโมง ไม่ใช่เวลาหยุดพร้อมกันทั้ง Block','note'));host.append(p);
- const pp=annualPanel('ผลต่างแผนซ่อมกับสัญญาที่ควรติดตาม');const differences=plans.flatMap(r=>{const j=jobs.find(j=>j.unit===r.unit&&j.year===r.year);return Number.isFinite(j?.hours)&&Number.isFinite(r.po)&&j.hours!==r.po?[[String(r.year),r.unit,j.hours,r.po,j.hours-r.po,j.job]]:[]});pp.append(summaryCAHTable(['ปี*','หน่วย','แผนซ่อม','สัญญา','ผลต่าง (ชม.)','Scope'],differences,{heat:true}));host.append(pp);
+ host.append(grid,element('p','ค่าเฉลี่ยและสถิติผลสำเร็จใช้ปีสมบูรณ์ที่เปรียบเทียบได้เท่านั้น · ปี COD และปีปัจจุบันที่ไม่ครบแสดงในกราฟเมื่อข้อมูลเทียบกันได้ · CHN-C2 = (C21 + C22) ÷ 2','note'));
 }
 function summaryCAHNumeric(text){
  if(typeof text==='number')return text;
@@ -120,49 +126,15 @@ function summaryCAHSourcePage(host,s){
  summaryCAHSourceChart(s.body).forEach(c=>detail.append(summaryCAHChart(s.title,c.categories,c.series)));
  const original=element('details',undefined,'summary-original');original.append(element('summary','ข้อความและบันทึกต้นทางครบหน้า'),element('pre',s.raw));detail.append(original);host.append(detail);
 }
-function summaryCAHDocuments(host){
- const data=summaryCAHData,filter=element('div',undefined,'summary-search'),search=element('input');search.type='search';search.placeholder='ค้นหาเหตุการณ์ Scope งาน COC สูตรคำนวณ หรือปี';search.value=summaryCAHSearch;search.setAttribute('aria-label','ค้นหาข้อมูลในเอกสาร Summary CAH');
- const button=element('button','ค้นหา');button.onclick=()=>{summaryCAHSearch=search.value;summaryCAHPage=0;renderSummaryCAH()};search.onkeydown=e=>{if(e.key==='Enter')button.click()};filter.append(search,button);host.append(filter);
- const selectedUnit=summaryCAHUnit==='C2'?null:summaryCAHUnit.replace('CHN-','');
- const pages=data.sections.filter(s=>(summaryCAHTopic==='เอกสารทั้งหมด'||s.category===summaryCAHTopic)&&(!summaryCAHSearch||(s.title+' '+s.body+' '+s.notes).toLowerCase().includes(summaryCAHSearch.toLowerCase()))&&(!selectedUnit||!data.sources.find(d=>d.source_id===s.source_id)?.name.includes(selectedUnit==='C21'?'CHN-C22_':'CHN-C21_')));
- host.append(element('p',pages.length+' หน้า · ข้อมูลและบันทึกต้นทางจาก CAH DB · กดหัวข้อเพื่อเปิดตาราง กราฟ และรายละเอียด','note'));
- const pageSize=15,last=Math.max(0,Math.ceil(pages.length/pageSize)-1);summaryCAHPage=Math.min(summaryCAHPage,last);pages.slice(summaryCAHPage*pageSize,(summaryCAHPage+1)*pageSize).forEach(s=>summaryCAHSourcePage(host,s));
- const pagination=element('div',undefined,'summary-pagination'),previous=element('button','ก่อนหน้า'),next=element('button','ถัดไป');previous.disabled=summaryCAHPage===0;next.disabled=summaryCAHPage===last;previous.onclick=()=>{summaryCAHPage--;renderSummaryCAH()};next.onclick=()=>{summaryCAHPage++;renderSummaryCAH()};pagination.append(previous,element('span','หน้า '+(summaryCAHPage+1)+' / '+(last+1)),next);host.append(pagination);
-}
-async function loadSummaryCAHArchive(id){
- const source=summaryCAHData?.archiveIndex?.find(s=>s.source_id===id);if(!source||!source.gid||summaryCAHArchiveCache.has(id)||summaryCAHArchiveBusy)return;
- summaryCAHArchiveBusy=true;summaryCAHArchiveError='';
- try{const response=await fetch('https://docs.google.com/spreadsheets/d/'+ID+'/gviz/tq?gid='+source.gid+'&headers=1&tqx=out:json',{credentials:'omit'}),text=await response.text(),json=JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1));if(!response.ok||json.status!=='ok')throw Error('อ่านเอกสารต้นฉบับไม่สำเร็จ');const raw=json.table.rows.map(r=>r.c[2]?.v||'').join(''),parts=raw.split('<PARSED TEXT FOR PAGE:'),pages=[];for(let i=1;i<parts.length;i++){const end=parts[i].indexOf('>');pages.push({page:parseInt(parts[i],10),body:parts[i].slice(end+1)})}if(!pages.length)pages.push({page:1,body:raw});summaryCAHArchiveCache.set(id,pages)}
- catch(e){summaryCAHArchiveError=e.message}finally{summaryCAHArchiveBusy=false;if(section==='summary')renderSummaryCAH()}
-}
-function summaryCAHArchive(host){
- const index=summaryCAHData.archiveIndex||[];
- if(!index.some(s=>s.source_id===summaryCAHArchiveId))summaryCAHArchiveId=index[0]?.source_id||'';
- const picker=element('select');picker.setAttribute('aria-label','เลือกเอกสารต้นฉบับ');index.forEach(s=>picker.add(new Option(s.name,s.source_id)));picker.value=summaryCAHArchiveId;picker.onchange=()=>{summaryCAHArchiveId=picker.value;summaryCAHArchivePage=0;summaryCAHArchiveError='';renderSummaryCAH()};const field=element('div',undefined,'summary-search');field.append(picker);host.append(field);
- const source=index.find(s=>s.source_id===summaryCAHArchiveId);if(!source){host.append(element('p','ยังไม่มีเอกสารต้นฉบับ'));return}
- host.append(element('p',source.status+' · '+(source.pages||'—')+' หน้า · '+source.name,'note'));
- if(!source.gid){host.append(element('p','ไฟล์นี้ไม่มีข้อความที่ถอดอ่านได้ ข้อมูลยังไม่ถูกนำมาคำนวณอัตโนมัติ · ดูรายละเอียดรายได้จากหัวข้อรายได้และการคำนวณ AP','summary-callout'));return}
- const pages=summaryCAHArchiveCache.get(source.source_id);
- if(!pages){host.append(element('p',summaryCAHArchiveError||'กำลังอ่านเอกสารที่เลือกจาก CAH DB…','summary-callout'));if(summaryCAHArchiveError){const retry=element('button','ลองใหม่');retry.onclick=()=>loadSummaryCAHArchive(source.source_id);host.append(retry)}else loadSummaryCAHArchive(source.source_id);return}
- summaryCAHArchivePage=Math.max(0,Math.min(summaryCAHArchivePage,pages.length-1));const paging=element('div',undefined,'summary-pagination'),prev=element('button','หน้าก่อน'),next=element('button','หน้าถัดไป');prev.disabled=summaryCAHArchivePage===0;next.disabled=summaryCAHArchivePage===pages.length-1;prev.onclick=()=>{summaryCAHArchivePage--;renderSummaryCAH()};next.onclick=()=>{summaryCAHArchivePage++;renderSummaryCAH()};paging.append(prev,element('span','หน้า '+pages[summaryCAHArchivePage].page+' · ช่วง '+(summaryCAHArchivePage+1)+'/'+pages.length),next);host.append(paging);
- const page=pages[summaryCAHArchivePage],detail={title:source.name+' · หน้า '+page.page,source_id:source.source_id,page:page.page,body:page.body.split('\nSpeaker notes:')[0],raw:page.body};summaryCAHSourcePage(host,detail);host.querySelector('.summary-source-page')?.setAttribute('open','');
-}
 function renderSummaryCAH(){
  const host=$('chnPanel');host.replaceChildren();host.hidden=false;$('standardAnalysis').hidden=true;$('eventPanel').hidden=true;$('unitTabs').hidden=true;document.querySelector('.filters').hidden=true;comparisonTabs.hidden=true;
- $('title').textContent='Summary CAH';$('intro').textContent='ภาพรวม CAH · ผลจริง แผนซ่อม สัญญา และการวิเคราะห์จาก CAH DB';
- const header=element('div',undefined,'summary-hero');header.append(element('small','CHANA POWER PLANT · CAH DATABASE'),element('h1','Summary CAH'),element('p','เชื่อมผลความพร้อมจ่าย แผนซ่อม เหตุการณ์ และเงื่อนไข PPA ในหน้าเดียว'));host.append(header);
- if(!summaryCAHData){const p=element('p',summaryCAHError?'โหลด Summary ไม่สำเร็จ: '+summaryCAHError:'กำลังอ่านข้อมูล Summary จาก CAH DB…','summary-callout');host.append(p);if(summaryCAHError){const retry=element('button','ลองใหม่');retry.onclick=()=>loadSummaryCAH(true);host.append(retry)}return}
- const units=element('div',undefined,'unit-tabs plant-unit-tabs');[['CHN-C1','CHN-C1'],['C2','CHN-C2'],['CHN-C21','C21'],['CHN-C22','C22']].forEach(([value,label])=>{const b=element('button',label,summaryCAHUnit===value?'active':'');b.onclick=()=>{summaryCAHUnit=value;summaryCAHPage=0;renderSummaryCAH()};units.append(b)});if(summaryCAHTopic!=='ภาพรวม')host.append(units);
- const categories=[...new Set(summaryCAHData.sources.map(s=>s.category))],topics=element('div',undefined,'summary-topic-tabs');
- ['ภาพรวม','รายปีตั้งแต่ COD','แผนและสัญญา',...categories,'เอกสารทั้งหมด','เอกสารต้นฉบับและรุ่นก่อน','ทะเบียนข้อมูล'].forEach(topic=>{const b=element('button',topic,summaryCAHTopic===topic?'active':'');b.onclick=()=>{summaryCAHTopic=topic;summaryCAHPage=0;renderSummaryCAH()};topics.append(b)});host.append(topics,element('p','ข้อมูลจาก '+summaryCAHData.sources.length+' เอกสารหลัก · '+summaryCAHData.sections.length+' หน้า · อัปเดต '+summaryCAHData.loaded.toLocaleString('th-TH'),'note'));
- if(summaryCAHTopic==='ภาพรวม')summaryCAHOverview(host);else if(summaryCAHTopic==='รายปีตั้งแต่ COD')summaryCAHHistory(host);else if(summaryCAHTopic==='แผนและสัญญา')summaryCAHPlan(host);else if(summaryCAHTopic==='เอกสารต้นฉบับและรุ่นก่อน')summaryCAHArchive(host);else if(summaryCAHTopic==='ทะเบียนข้อมูล'){
- const p=annualPanel('เอกสารหลักที่นำเข้ารายหน้า');p.append(summaryCAHTable(['หัวข้อ','ชื่อไฟล์','หน้า','สถานะ'],summaryCAHData.sources.map(s=>[s.category,s.name,String(s.pages),s.status])));host.append(p);
- const inventory=annualPanel('ทะเบียนไฟล์ประกอบและรุ่นเอกสาร');inventory.append(summaryCAHTable(['ชื่อไฟล์','สถานะการนำเข้า'],summaryCAHData.inventory.map(s=>[s.name,(summaryCAHData.archiveIndex||[]).find(a=>a.source_id===s.id)?.status||s.import_status])),element('p','ทะเบียนนี้แสดงไฟล์ประกอบและรุ่นเก่าแยกจากเอกสารหลัก ข้อมูลต้นทาง Event และ AAH ล่าสุดอ่านจากตารางเดิมใน CAH DB','note'));host.append(inventory);
- }else summaryCAHDocuments(host);
+ $('title').textContent='One Page Summary';$('intro').textContent='';
+ if(!summaryCAHData){host.append(element('p',summaryCAHError?'โหลด Summary ไม่สำเร็จ: '+summaryCAHError:'กำลังอ่านข้อมูล CAH DB…','summary-callout'));if(summaryCAHError){const retry=element('button','ลองใหม่');retry.onclick=()=>loadSummaryCAH(true);host.append(retry)}return}
+ summaryCAHOverview(host);
 }
 const summaryCAHRenderBefore=render;render=function(){if(section==='summary'){renderSummaryCAH();return}summaryCAHRenderBefore()};
 const summaryCAHLoadBefore=load;load=async function(){await summaryCAHLoadBefore();await loadSummaryCAH(true)};
-const summaryCAHNav=element('button','Summary CAH');summaryCAHNav.dataset.section='summary';summaryCAHNav.append(element('span','ภาพรวม · วิเคราะห์ · เอกสาร'));summaryCAHNav.onclick=()=>selectSection('summary');document.querySelector('nav').prepend(summaryCAHNav);
+const summaryCAHNav=element('button','Summary CAH');summaryCAHNav.dataset.section='summary';summaryCAHNav.append(element('span','ตั้งแต่ COD ถึงปัจจุบัน'));summaryCAHNav.onclick=()=>selectSection('summary');document.querySelector('nav').prepend(summaryCAHNav);
 section='summary';document.querySelectorAll('[data-section]').forEach(b=>b.classList.toggle('active',b.dataset.section===section));
 const summaryCAHStyles=element('style');summaryCAHStyles.textContent=`
 .summary-hero{padding:20px 24px;margin-bottom:16px;background:linear-gradient(115deg,#102b46,#235b7b);border-radius:16px;color:white;border-top:5px solid #e6b43f}.summary-hero h1{margin:8px 0;font-size:1.8rem}.summary-hero small{color:#d6e7f4;letter-spacing:.08em}.summary-hero p{margin:0;color:#e0edf5}.summary-topic-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.summary-topic-tabs button{padding:8px 12px;font-size:.85rem;border:1px solid #d5e0ed;border-radius:8px;background:white;color:#34516c}.summary-topic-tabs button.active{background:#173c5d;color:white;border-color:#173c5d}.summary-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:18px 0}.summary-kpi{background:white;border:1px solid #dce5ef;border-left:5px solid #418bb4;border-radius:12px;padding:16px}.summary-kpi h2{margin:0 0 12px;font-size:1.05rem}.summary-kpi strong{font-size:1.8rem;color:#214966}.summary-kpi p{margin:6px 0}.summary-kpi small{color:#60738a}.summary-callout{padding:14px 18px;background:#fff8e4;border:1px solid #eddfb5;border-radius:10px;line-height:1.65}.summary-chart{display:block;width:100%;height:auto;min-width:0}.summary-data-table{width:100%;table-layout:fixed;border-collapse:collapse}.summary-data-table th,.summary-data-table td{font-size:.8rem;padding:9px 6px;text-align:left;vertical-align:top;border-bottom:1px solid #e4eaf2;overflow-wrap:anywhere}.summary-data-table th{background:#edf3f9;color:#294b6b}.summary-data-table .numeric{text-align:right;font-variant-numeric:tabular-nums}.summary-table-wrap{padding:8px 12px;max-width:100%;overflow-x:hidden}.summary-source-page{margin:10px 0;background:white;border:1px solid #dce5ef;border-radius:12px;padding:14px 18px}.summary-source-page>summary{cursor:pointer;font-weight:700;color:#244b6b;line-height:1.5}.summary-source-prose{white-space:pre-wrap;line-height:1.6;font-size:.95rem}.summary-original{margin-top:16px;color:#65748a}.summary-original pre{font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;line-height:1.65}.summary-search{display:flex;gap:8px;margin:12px 0}.summary-search select{width:100%;min-width:0;padding:10px;border:1px solid #cbd7e5;border-radius:8px;font:inherit}.summary-search input{flex:1;min-width:0;padding:10px 12px;border:1px solid #cbd7e5;border-radius:8px;font:inherit}.summary-pagination{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px 0}.summary-source-page .annual-panel{margin-top:14px}
@@ -211,4 +183,6 @@ cahImpactStyle.textContent=`
 `;
 document.head.append(cahImpactStyle);
 
-const onePageStyle=element('style');onePageStyle.textContent='.summary-one-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.one-page-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.one-page-heading h2{margin:0}.one-page-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:12px 0}.one-page-stats div{background:#eef4fa;text-align:center;padding:6px 3px;border-radius:7px;overflow-wrap:anywhere}.one-page-stats small,.one-page-stats b{display:block;font-size:clamp(.75rem,1.1vw,1.05rem)}.one-page-stats div:last-child{background:#fff0ef;color:#aa3434}@media(max-width:900px){.summary-one-page{grid-template-columns:1fr}}';document.head.append(onePageStyle);
+const lifetimeStyle=element('style');lifetimeStyle.textContent=`
+.lifetime-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.lifetime-card{min-width:0;background:#fff;border:1px solid #dce5ef;border-radius:15px;padding:14px;box-shadow:0 5px 18px #203c5c0d}.lifetime-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:3px solid #e6b43f;padding-bottom:8px}.lifetime-title{font-weight:800;font-size:1.55rem;color:#173c5d}.lifetime-period{font-size:.9rem;color:#52677d}.lifetime-caption{font-size:.78rem;color:#64748b}.lifetime-hero{display:flex;align-items:center;gap:16px;margin:12px 0}.lifetime-ring{width:95px;height:95px;border-radius:50%;background:conic-gradient(#26836d var(--achievement),#e8edf2 0);display:grid;place-items:center;flex:none}.lifetime-ring strong{display:grid;place-items:center;background:white;border-radius:50%;width:75px;height:75px;font-size:1.5rem;color:#173c5d}.lifetime-hero h3{margin:2px 0;font-size:1.6rem}.lifetime-hero .tag{margin-right:5px}.lifetime-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.lifetime-stats>div{text-align:center;background:#edf4fa;border-radius:8px;padding:6px 2px;overflow-wrap:anywhere}.lifetime-stats>div:last-child{background:#fff0ef;color:#a13e40}.lifetime-stats small,.lifetime-stats b{display:block}.lifetime-stats b{font-size:clamp(.85rem,1.25vw,1.3rem)}.lifetime-stats small{font-size:.75rem}.lifetime-trend h3,.lifetime-jobs h3{font-size:1rem;margin:12px 0 2px}.lifetime-trend svg{width:100%;height:auto;display:block;min-width:0}.lifetime-impact{background:#fff5ed;border-radius:8px;padding:8px;margin:10px 0;font-size:.85rem}.lifetime-impact p{margin:3px 0}.lifetime-timeline{display:flex;flex-wrap:wrap;gap:5px}.lifetime-timeline>div{display:flex;gap:5px;align-items:baseline;padding:4px 6px;border:1px solid #dbe5ef;border-radius:6px;font-size:.75rem}.lifetime-timeline b{color:#315f87}.lifetime-timeline span{overflow-wrap:anywhere}@media(max-width:1000px){.lifetime-grid{grid-template-columns:1fr}}@media(max-width:480px){.lifetime-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+`;document.head.append(lifetimeStyle);
