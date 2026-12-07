@@ -178,21 +178,21 @@ const summaryCAHStyles=element('style');summaryCAHStyles.textContent=`
 renderSummaryCAH();
 
 /* Combine C21/C22 event tables already stored in Summary_Sections. */
-let cahImpactUnit='CHN-C2';
+let cahImpactUnit='CHN-C1';
 function renderCAHImpact(){
  const host=$('chnPanel');
  host.replaceChildren();host.hidden=false;
  $('standardAnalysis').hidden=true;$('eventPanel').hidden=true;$('unitTabs').hidden=true;document.querySelector('.filters').hidden=true;
  $('title').textContent='CAH Annual Impact · '+cahImpactUnit;
  const tabs=element('div',undefined,'unit-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','หน่วยผลิต CAH Impact');
- ['CHN-C1','CHN-C2'].forEach(unit=>{const b=element('button',unit,unit===cahImpactUnit?'active':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',String(unit===cahImpactUnit));b.onclick=()=>{cahImpactUnit=unit;renderCAHImpact()};tabs.append(b)});host.append(tabs);
- $('intro').textContent='รายงานวิเคราะห์ 6 หน้าในรูปแบบเว็บ · แสดงจากข้อมูลที่จัดเก็บไว้ใน CAH DB';
+ ['CHN-C1','CHN-C21','CHN-C22','CHN-C2'].forEach(unit=>{const b=element('button',unit==='CHN-C2'?'CHN-C2 (C21+C22)':unit,unit===cahImpactUnit?'active':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',String(unit===cahImpactUnit));b.onclick=()=>{cahImpactUnit=unit;renderCAHImpact()};tabs.append(b)});host.append(tabs);
+ $('intro').textContent='ผล CAH รายปีและเหตุการณ์ที่มีผลกระทบ';
  if(!summaryCAHData){
   host.append(element('p',summaryCAHError?'อ่าน CAH DB ไม่สำเร็จ: '+summaryCAHError:'กำลังอ่านข้อมูลรายงานจาก CAH DB…','summary-callout'));
   if(summaryCAHError){const retry=element('button','ลองใหม่');retry.onclick=()=>loadSummaryCAH(true);host.append(retry)}
   return;
  }
- if(cahImpactUnit==='CHN-C1'&&typeof renderCAHImpactC1==='function')renderCAHImpactC1(host);
+ if(['CHN-C1','CHN-C21','CHN-C22'].includes(cahImpactUnit)&&typeof renderCAHImpactC1==='function')renderCAHImpactC1(host,cahImpactUnit);
  else if(cahImpactUnit==='CHN-C2'&&typeof renderCAHImpactC2==='function')renderCAHImpactC2(host);
  else host.append(element('p','โหลด CAH Impact ไม่สำเร็จ กรุณารีเฟรช','note'));
 }
@@ -200,7 +200,7 @@ const summaryCAHRenderForImpact=render;
 render=function(){if(section==='cah-impact'){renderCAHImpact();return}summaryCAHRenderForImpact()};
 const cahImpactNav=element('button','CAH Impact');
 cahImpactNav.dataset.section='cah-impact';
-cahImpactNav.append(element('span','CHN-C1 / CHN-C2'));
+cahImpactNav.append(element('span','CHN-C1 / C21 / C22 / CHN-C2'));
 cahImpactNav.onclick=()=>selectSection('cah-impact');
 summaryCAHNav.after(cahImpactNav);
 const cahImpactStyle=element('style');
