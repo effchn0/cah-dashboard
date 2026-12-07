@@ -72,7 +72,7 @@ function renderCAHImpactC2(host){
  const complete=rows.filter(r=>r.final&&r.valid),failed=complete.filter(r=>r.aah<r.cah);
  annual.append(element('p',units.map(u=>{const a=complete.filter(r=>r.unit===u),b=failed.filter(r=>r.unit===u);return u.replace('CHN-','')+' · ปีสมบูรณ์ '+a.length+' · ครบ '+(a.length-b.length)+' · ไม่ครบ '+b.length}).join(' | '),'note'));
 
- const detail=card('เหตุการณ์และผล CAH ทุกปี');impactEventDetails(detail,rows,units);
+ const detail=card('เหตุการณ์รายปี');impactEventDetails(detail,rows,units);
  const source=summaryCAHData.sources.find(s=>/CHN-C2_CAH_Annual_Impact/.test(s.name||''));const pages=source?summaryCAHData.sections.filter(s=>s.source_id===source.source_id&&Number(s.page)>=1&&Number(s.page)<=6).sort((a,b)=>Number(a.page)-Number(b.page)):[];
  if(pages.length){const archive=element('details');archive.append(element('summary','รายงานอ้างอิงเดิม · '+pages.length+' หน้า (รวมปัจจัยจากเอกสาร)'));pages.forEach(page=>summaryCAHSourcePage(archive,page));detail.append(archive)}
 }
