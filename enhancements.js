@@ -33,9 +33,9 @@ function annualOutagePlan(r){
  const explicit=Number.isFinite(r.contractPo),po=partial?null:explicit?r.contractPo:matches&&Number.isFinite(plan.po)?plan.po:null;
  return {ph,uh,po,uo:uh!==null&&po!==null?uh-po:null,status:explicit?'DOCUMENT':matches?plan.status||'DOCUMENT':'MISSING',basis:explicit?'POH ตามสัญญาที่ระบุ':matches?plan.basis||'Table I ตาม CAH DB':'ยังไม่มี POH แผนที่ตรงกับ Unit / ปี / CAH',source:matches?plan.source_id:null};
 }
-function availabilityBars(host,units,years){
- const panel=annualPanel('AAH / PO / UO จริง และเป้าหมาย CAH รายปี'),ordered=[...new Set(years)].sort((a,b)=>+a-+b);
- const rows=records.filter(r=>units.includes(r.unit)&&ordered.includes(r.year)),bounds=annualChartScale(rows,annualAxisCut);
+function availabilityBars(host,units,years,sourceRows=records){
+ const panel=annualPanel('AAH / PO / UO จริง และเป้าหมาย CAH รายปี'),ordered=[...new Set(years.map(String))].sort((a,b)=>+a-+b);
+ const rows=sourceRows.filter(r=>units.includes(r.unit)&&ordered.includes(String(r.year))),bounds=annualChartScale(rows,annualAxisCut);
  const controls=element('div',undefined,'availability-controls'),toggle=element('label',undefined,'availability-all'),box=element('input');box.type='checkbox';box.checked=annualAxisCut;box.setAttribute('aria-label','ตัดแกน Y เพื่อขยายช่วงบน');box.onchange=()=>{annualAxisCut=box.checked;render()};
  toggle.append(box,document.createTextNode('ตัดแกน Y เพื่อขยายช่วงบน'));controls.append(toggle,element('span',bounds.min?'แกน Y เริ่มที่ '+f(bounds.min,0)+' ชั่วโมง · ตัดช่วง 0–'+f(bounds.min,0)+' ชั่วโมง':'แสดงแกน Y เต็ม เริ่มที่ 0 ชั่วโมง','axis-range'));panel.append(controls);
  const left=112,right=14,bottom=330,plotHeight=260,chartWidth=Math.max(360,(host.clientWidth||1200)-26),yearWidth=(chartWidth-left-right)/Math.max(1,ordered.length),slot=yearWidth/units.length;
@@ -47,7 +47,7 @@ function availabilityBars(host,units,years){
  const columns=[];
  ordered.forEach((year,yi)=>{
   units.forEach((unit,ui)=>{
-   const cx=left+yi*yearWidth+slot*(ui+.5),w=Math.min(60,slot*.62),x=cx-w/2,r=rows.find(r=>r.unit===unit&&r.year===year);
+   const cx=left+yi*yearWidth+slot*(ui+.5),w=Math.min(60,slot*.62),x=cx-w/2,r=rows.find(r=>r.unit===unit&&String(r.year)===year);
    columns.push({year,unit,r});
    if(units.length>1)svg.append(svgEl('text',{x:cx,y:24,'text-anchor':'middle','font-size':15,'font-weight':700,fill:colors(unit)},unit.replace('CHN-','')));
    const job=maintenanceFor(unit,year).map(j=>j.label).join(' · ');
