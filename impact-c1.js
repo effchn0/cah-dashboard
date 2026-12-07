@@ -70,17 +70,18 @@ function impactYearState(r){return !r?.valid||!Number.isFinite(r.cah)||!Number.i
 function impactYearLabel(r){return ({yes:'ครบ CAH',no:'ไม่ครบ CAH',partial:'ยังไม่ครบปี',unknown:'ไม่มีข้อมูล'})[impactYearState(r)]}
 function impactAnnualColor(cells,state){const color=state==='yes'?'#e4f6e9':state==='no'?'#fce5e6':state==='partial'?'#f0f3f7':'#f8fafc';for(const td of cells){td.style.backgroundColor=color;td.style.color=state==='yes'?'#22613c':state==='no'?'#8d3037':'#52677d'}}
 function impactEventsForYear(r){
- const source=annualEvents(r.unit,r.year).filter(e=>eventKind(e)==='unplan'||/น้ำท่วม|flood/i.test(e.description||''));
+ const source=annualEvents(r.unit,r.year).filter(isCAHImpactEvent);
  const flood=source.filter(e=>/น้ำท่วม|flood/i.test(e.description||'')),ordinary=source.filter(e=>!flood.includes(e)).map(e=>({...e,members:[e]}));
  if(flood.length){
  const ranges=unionEventIntervals(flood),months=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}),start=ranges[0]?.[0],end=ranges.at(-1)?.[1],from=Number.isFinite(start)?months.format(new Date(start)):'',to=Number.isFinite(end)?months.format(new Date(end-1)):'';
  const period=from?(from===to?from:from+'–'+to):'ไม่ระบุเดือน';
- ordinary.push({description:'น้ำท่วม ('+period+')',unit:[...new Set(flood.map(e=>e.unit))].join(' / '),yearHours:ranges.reduce((n,[a,b])=>n+(b-a)/3600000,0),members:flood,floodGroup:true,clipStart:start,clipEnd:end});
+ ordinary.push({description:'น้ำท่วม ('+period+') · '+[...new Set(flood.map(e=>e.type))].join('/'),unit:[...new Set(flood.map(e=>e.unit))].join(' / '),yearHours:ranges.reduce((n,[a,b])=>n+(b-a)/3600000,0),members:flood,floodGroup:true,clipStart:start,clipEnd:end});
  }
  return ordinary.sort((a,b)=>b.yearHours-a.yearHours);
 }
 function impactEventDetails(detail,rows,units){
  const ordered=[...rows].sort((a,b)=>+b.year-+a.year||units.indexOf(a.unit)-units.indexOf(b.unit)),groups=ordered.map(r=>({r,ev:impactEventsForYear(r)}));
+ detail.append(element('p','CAH Impact: เฉพาะ D1 / U1 (ปลดเครื่องออกจากระบบ) · Derate เป็นบทปรับ ไม่หัก AAH ตามหลักเกณฑ์ที่กำหนด · % เทียบ CAH เป็นสัดส่วนระยะเวลาเหตุการณ์ ไม่ใช่ชั่วโมงสูญเสีย AAH ที่ยืนยันแล้ว','note'));
  const admin=window.cahImpactService?.isAdmin(),edits=[],suggestions=element('datalist');suggestions.id='impact-factor-options';['ยังไม่ยืนยัน','ภายใน','ภายนอก','ภายในและภายนอก'].forEach(v=>{const o=element('option');o.value=v;suggestions.append(o)});if(admin)detail.append(suggestions);
  const maxH=Math.max(0,...groups.flatMap(g=>g.ev.map(e=>e.yearHours)).filter(Number.isFinite)),maxP=Math.max(0,...groups.flatMap(g=>g.r.cah>0?g.ev.map(e=>e.yearHours/g.r.cah*100):[]).filter(Number.isFinite));
  const heat=(td,v,max,color='#df6972')=>{if(!Number.isFinite(v)||max<=0)return;td.classList.add('impact-bar-cell');td.style.setProperty('--bar-pct',Math.min(100,Math.max(0,v/max*100))+'%');td.style.setProperty('--bar-color',color);td.title=td.textContent};
@@ -109,9 +110,9 @@ function impactEventDetails(detail,rows,units){
    [8,35,15,9,9,10,14].forEach(w=>{const col=element('col');col.style.width=w+'%';cols.append(col)});table.append(cols);
    const head=element('thead'),hr=element('tr');['หน่วยย่อย','เหตุการณ์','วันที่เริ่ม – สิ้นสุด','ชั่วโมง','Duration (Days)','% เทียบ CAH','ปัจจัย'].forEach(t=>hr.append(element('th',t)));head.append(hr);table.append(head);
    const body=element('tbody');
-   if(!ev.length){const tr=element('tr'),td=element('td','ไม่พบเหตุการณ์ที่เกี่ยวข้องในฐานข้อมูล','impact-event-empty');td.colSpan=7;tr.append(td);body.append(tr)}
+   if(!ev.length){const tr=element('tr'),td=element('td','ไม่พบเหตุการณ์ D1/U1 ในฐานข้อมูล','impact-event-empty');td.colSpan=7;tr.append(td);body.append(tr)}
    for(let i=0;i<ev.length;i++){
-    const e=ev[i],tr=element('tr'),description=element('td',e.description,'impact-event-description');if(i>=5){tr.classList.add('impact-extra-event');tr.hidden=true}
+    const e=ev[i],tr=element('tr'),description=element('td',e.floodGroup?e.description:e.type+' · '+e.description,'impact-event-description');if(i>=5){tr.classList.add('impact-extra-event');tr.hidden=true}
     if(i===0||i===5||ev[i-1].unit!==e.unit){let span=1;const end=i<5?Math.min(5,ev.length):ev.length;while(i+span<end&&ev[i+span].unit===e.unit)span++;const u=element('td',e.unit,'impact-event-subunit');u.rowSpan=span;tr.append(u)}
     if(e.floodGroup)description.title='รวมระยะเวลาไม่ซ้ำ '+e.members.length+' รายการ';
     const start=e.clipStart??Date.parse(e.start),end=e.clipEnd??Date.parse(e.end),dateCell=element('td',undefined,'impact-event-date');dateCell.append(element('span',eventDate(start)),element('span','– '+eventDate(end)));if(e.floodGroup)dateCell.title='ช่วงวันที่ของเหตุการณ์น้ำท่วมที่รวมไว้ (ระยะเวลาไม่นับช่วงซ้อนซ้ำ)';const days=Number.isFinite(e.yearHours)?e.yearHours/24:null;tr.append(description,dateCell,numCell(e.yearHours,maxH,'#df6972'),numCell(days,maxH/24,'#df6972'),numCell(r.cah>0?e.yearHours/r.cah*100:null,maxP,'#df6972','%'),factorCell(r,e));body.append(tr);
