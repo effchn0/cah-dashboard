@@ -87,6 +87,7 @@ function availabilityBars(host,units,years,sourceRows=records,impactChart=null){
    }
    const td=element('td',value,state);td.title=unit+' · '+year+(r&&!r.final?' · สะสม '+r.months+'/12 เดือน':'');if(['contractPo','uoPlan','excessPo','poStatus','excessUo','planBasis'].includes(key))td.title+=' · '+annualOutagePlan(r).basis;
    if(numeric(number)){const ratio=max>min?(number-min)/(max-min):max>0?.5:0,hue=['po','up','gap','excessPo','excessUo'].includes(key)?5:key==='contractPo'?38:205;td.style.backgroundColor='hsl('+hue+' 65% '+(97-ratio*22)+'%)';td.style.color=hue===5?'#762721':'#183f67';td.style.fontWeight=ratio>=.65?'700':'500';td.title+=' · สีเทียบค่าต่ำสุด–สูงสุดในแถวเดียวกัน'}
+   if(impactChart&&number===0&&r?.final&&r.valid&&r.aah>=r.cah){td.style.backgroundColor='#dcf3e5';td.style.color='#23734d';td.style.fontWeight='700'}
    tr.append(td);
   });tr.append(element('td',''));body.append(tr);
  });table.append(body);frame.append(table);
