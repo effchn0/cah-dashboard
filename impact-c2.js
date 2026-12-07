@@ -63,41 +63,16 @@ function renderCAHImpactC2(host){
  availabilityBars(host,units,years,rows,impactC2Chart(rows));
  const annual=card('CHN-C2 · ผล CAH รายปี'),headers=['Scope งาน','CAH (ชม.)','AAH (ชม.)','P/O (ชม.)','U/P (ชม.)','ขาด CAH (ชม.)','ผล'];
  const values=r=>r?[maintenanceFor(r.unit,r.year).map(j=>j.label).join(' · ')||'ยังไม่ระบุ',r.cah,r.aah,r.po,r.up,r.valid?Math.max(0,r.cah-r.aah):null,!r.final?'ระหว่างปี / ไม่ครบปี':!r.valid?'ไม่มีค่าเปรียบเทียบ':r.aah>=r.cah?'ครบ CAH':'ไม่ครบ CAH']:Array(7).fill(null);
- const data=years.map(y=>[y,...values(lookup(y,units[0])),'',...values(lookup(y,units[1]))]);
- const aw=summaryCAHTable(['ปี',...headers,'',...headers],data,{heat:true}),at=aw.querySelector('table');at.classList.add('impact-c1-annual','impact-c2-paired');
+ const descending=[...years].reverse(),data=descending.map(y=>[y,...values(lookup(y,units[0])),'',...values(lookup(y,units[1]))]);
+ const aw=summaryCAHTable(['ปี',...headers,'',...headers],data,{heat:true}),at=aw.querySelector('table');aw.classList.add('impact-rounded');at.classList.add('impact-c1-annual','impact-c2-paired');
  const old=at.querySelector('thead tr');old.children[8].remove();old.children[0].remove();unitHeader(at,headers);
- at.querySelectorAll('tbody tr').forEach((tr,i)=>{const cells=tr.querySelectorAll('td');if(cells.length!==16)return;cells[8].className='impact-unit-gap';for(const j of [7,15]){const label=data[i][j];if(label)cells[j].replaceChildren(element('span',label,'tag '+(label==='ครบ CAH'?'yes':label==='ไม่ครบ CAH'?'no':'partial')))}});
+ at.querySelectorAll('tbody tr').forEach((tr,i)=>{const cells=tr.querySelectorAll('td');if(cells.length!==16)return;cells[8].className='impact-unit-gap';const states=units.map(u=>impactYearState(lookup(descending[i],u)));impactAnnualColor([...cells].slice(1,8),states[0]);impactAnnualColor([...cells].slice(9,16),states[1]);impactAnnualColor([cells[0]],states[0]===states[1]?states[0]:'partial');for(const j of [7,15]){const label=data[i][j];if(label)cells[j].replaceChildren(element('span',label,'tag '+(label==='ครบ CAH'?'yes':label==='ไม่ครบ CAH'?'no':'partial')))}});
  const setCols=(t,widths)=>{const cols=element('colgroup');widths.forEach(w=>{const c=element('col');c.style.width=w+'%';cols.append(c)});t.prepend(cols)};
  setCols(at,[5,10,5.5,5.5,5,5,5.5,10,1,10,5.5,5.5,5,5,5.5,10]);annual.append(aw);
  const complete=rows.filter(r=>r.final&&r.valid),failed=complete.filter(r=>r.aah<r.cah);
  annual.append(element('p',units.map(u=>{const a=complete.filter(r=>r.unit===u),b=failed.filter(r=>r.unit===u);return u.replace('CHN-','')+' · ปีสมบูรณ์ '+a.length+' · ครบ '+(a.length-b.length)+' · ไม่ครบ '+b.length}).join(' | '),'note'));
 
- const detail=card('เหตุการณ์ในปีที่ไม่ครบ CAH'),wrap=element('div',undefined,'summary-table-wrap'),table=element('table',undefined,'summary-data-table impact-c1-events impact-c2-paired');
- const eh=['หน่วย','ขาด (ชม.)','เหตุการณ์ที่กระทบสูงสุด','ชั่วโมง','% เทียบ CAH¹','ปัจจัย'],head=element('thead'),hr=element('tr');[...eh,...eh].forEach(t=>hr.append(element('th',t)));head.append(hr);table.append(head);unitHeader(table,eh);
- setCols(table,[5,5,6,16,6,6,11,1,5,6,16,6,6,11]);const body=element('tbody');table.append(body);wrap.append(table);detail.append(wrap);
- const admin=window.cahImpactService?.isAdmin(),edits=[],suggestions=element('datalist');suggestions.id='impact-c2-factor-options';['ยังไม่ยืนยัน','ภายใน','ภายนอก','ภายในและภายนอก'].forEach(v=>{const o=element('option');o.value=v;suggestions.append(o)});if(admin)detail.append(suggestions);
- const groups=failed.map(r=>({r,ev:annualEvents(r.unit,r.year).filter(e=>eventKind(e)==='unplan').sort((a,b)=>b.yearHours-a.yearHours).slice(0,5)})),get=(y,u)=>groups.find(g=>String(g.r.year)===y&&g.r.unit===u);
- const maxGap=Math.max(0,...groups.map(g=>g.r.cah-g.r.aah)),maxH=Math.max(0,...groups.flatMap(g=>g.ev.map(e=>e.yearHours).filter(Number.isFinite))),maxP=Math.max(0,...groups.flatMap(g=>g.r.cah>0?g.ev.map(e=>e.yearHours/g.r.cah*100).filter(Number.isFinite):[]));
- const heat=(td,v,max)=>{if(Number.isFinite(v)&&max>0){const ratio=Math.max(0,Math.min(1,v/max));td.style.backgroundColor='hsl(8 68% '+(97-ratio*23)+'%)';td.style.color='#7f2d28';td.style.fontWeight=ratio>=.65?'700':'500'}};
- const colors=['#eef5fc','#f4f0fa','#edf7ef','#fff6e8'],failedYears=years.filter(y=>units.some(u=>get(y,u)));
- failedYears.forEach((year,index)=>{
- const pair=units.map(u=>get(year,u)),count=Math.max(1,...pair.map(g=>g?.ev.length||0));
- for(let i=0;i<count;i++){const tr=element('tr',undefined,'impact-event-row'+(!i?' impact-group-start':''));tr.style.setProperty('--impact-year-bg',colors[index%colors.length]);
- if(!i){const td=element('td',year,'impact-year');td.rowSpan=count;tr.append(td)}
- pair.forEach((g,j)=>{if(j)tr.append(gapCell());
- if(!g||!g.ev.length){if(!i){const current=lookup(year,units[j]),msg=g?'ไม่พบ Event ในฐานข้อมูล':current?.valid&&current.final?'ครบ CAH':current?'ข้อมูลยังไม่ครบ':'ไม่มีข้อมูล';const td=element('td',msg,'impact-no-event');td.colSpan=6;td.rowSpan=count;tr.append(td)}return}
- if(!g.ev[i]){for(let k=0;k<6;k++)tr.append(element('td','—'));return}
- const r=g.r,e=g.ev[i],gap=r.cah-r.aah,pct=r.cah>0?e.yearHours/r.cah*100:null;
- [e.unit,f(gap,2),e.description,f(e.yearHours,2),Number.isFinite(pct)?f(pct,2)+'%':'—'].forEach((v,k)=>{const td=element('td',v);if([1,3,4].includes(k))td.className='numeric';if(k===1)heat(td,gap,maxGap);if(k===3)heat(td,e.yearHours,maxH);if(k===4)heat(td,pct,maxP);tr.append(td)});
- const key=[r.unit,r.year,e.unit,e.id,e.start].join('|'),factor=impactFactorCache?.find(x=>x.key===key)?.factor||'ยังไม่ยืนยัน',td=element('td');
- if(admin){const input=element('input');input.type='text';input.setAttribute('list',suggestions.id);input.setAttribute('aria-label','ปัจจัย '+r.unit+' '+year+' '+(i+1));input.value=factor;input.disabled=impactFactorCache===null;edits.push({key,input,original:factor});td.append(input)}else td.append(element('span',factor,'impact-factor-text'));tr.append(td)
- });body.append(tr)}
- });
- if(!failedYears.length){const tr=element('tr'),td=element('td','ไม่มีปีที่ข้อมูลสมบูรณ์และไม่ครบ CAH');td.colSpan=14;tr.append(td);body.append(tr)}
- const status=element('p','','note');status.setAttribute('role','status');detail.append(status);
- if(admin){const save=element('button','บันทึกปัจจัย');save.disabled=impactFactorCache===null;save.onclick=async()=>{const items=edits.map(e=>({key:e.key,factor:e.input.value.trim()||'ยังไม่ยืนยัน',original:e.original})).filter(e=>e.factor!==e.original).map(({key,factor})=>({key,factor}));if(!items.length){status.textContent='ไม่มีการเปลี่ยนแปลง';return}save.disabled=true;status.textContent='กำลังบันทึก…';try{await window.cahImpactService.save(items);impactFactorCache=await window.cahImpactService.read();const actual=new Map(impactFactorCache.map(e=>[e.key,e.factor]));edits.forEach(e=>{if(actual.has(e.key))e.original=actual.get(e.key)});if(items.some(e=>actual.get(e.key)!==e.factor))throw Error('ข้อมูลที่อ่านกลับไม่ตรงกับที่บันทึก');status.textContent='บันทึกลง CAH DB แล้ว'}catch(e){status.textContent='บันทึกไม่สำเร็จ: '+e.message}finally{save.disabled=false}};detail.append(save)}
- detail.append(element('p','¹ ชั่วโมงเหตุการณ์ ÷ CAH ของหน่วยนั้นในปีนั้น × 100 · 5 เหตุการณ์ Unplanned สูงสุดต่อหน่วย/ปี · ขาด CAH เป็นยอดรายปี ห้ามรวมซ้ำตามแถว','note'));
- if(impactFactorCache===null&&!impactFactorLoading&&window.cahImpactService){impactFactorLoading=true;window.cahImpactService.read().then(v=>{impactFactorCache=v;if(section==='cah-impact')renderCAHImpact()}).catch(e=>{status.textContent='โหลดปัจจัยไม่สำเร็จ: '+e.message}).finally(()=>impactFactorLoading=false)}
+ const detail=card('เหตุการณ์และผล CAH ทุกปี');impactEventDetails(detail,rows,units);
  const source=summaryCAHData.sources.find(s=>/CHN-C2_CAH_Annual_Impact/.test(s.name||''));const pages=source?summaryCAHData.sections.filter(s=>s.source_id===source.source_id&&Number(s.page)>=1&&Number(s.page)<=6).sort((a,b)=>Number(a.page)-Number(b.page)):[];
  if(pages.length){const archive=element('details');archive.append(element('summary','รายงานอ้างอิงเดิม · '+pages.length+' หน้า (รวมปัจจัยจากเอกสาร)'));pages.forEach(page=>summaryCAHSourcePage(archive,page));detail.append(archive)}
 }
