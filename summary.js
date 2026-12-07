@@ -178,8 +178,9 @@ const summaryCAHStyles=element('style');summaryCAHStyles.textContent=`
 renderSummaryCAH();
 
 /* Combine C21/C22 event tables already stored in Summary_Sections. */
-let cahImpactUnit='CHN-C1';
+let cahImpactUnit='CHN-C1',impactNavObserver=null;
 function renderCAHImpact(){
+ impactNavObserver?.disconnect();impactNavObserver=null;
  const host=$('chnPanel');
  host.replaceChildren();host.hidden=false;
  $('standardAnalysis').hidden=true;$('eventPanel').hidden=true;$('unitTabs').hidden=true;document.querySelector('.filters').hidden=true;
@@ -195,6 +196,8 @@ function renderCAHImpact(){
  if(['CHN-C1','CHN-C21','CHN-C22'].includes(cahImpactUnit)&&typeof renderCAHImpactC1==='function')renderCAHImpactC1(host,cahImpactUnit);
  else if(cahImpactUnit==='CHN-C2'&&typeof renderCAHImpactC2==='function')renderCAHImpactC2(host);
  else host.append(element('p','โหลด CAH Impact ไม่สำเร็จ กรุณารีเฟรช','note'));
+ const sections=[...host.children].filter(el=>el.matches('.annual-panel,.impact-page'));
+ if(sections.length){const shortcuts=element('nav',undefined,'impact-shortcuts');shortcuts.setAttribute('aria-label','ทางลัดหัวข้อ CAH Impact');const labels=['กราฟและตารางรายปี','ผล CAH รายปี','เหตุการณ์ทุกปี'];sections.forEach((target,i)=>{target.classList.add('impact-jump-target');const b=element('button',labels[i]||target.querySelector('h2')?.textContent||'หัวข้อ '+(i+1));b.type='button';b.onclick=()=>target.scrollIntoView({behavior:'smooth',block:'start'});shortcuts.append(b)});tabs.after(shortcuts);const up=element('button','↑ กลับด้านบน','impact-back-top');up.type='button';up.setAttribute('aria-label','กลับไปยังเมนูทางลัดด้านบน');up.onclick=()=>tabs.scrollIntoView({behavior:'smooth',block:'start'});host.append(up);if(typeof IntersectionObserver==='function'){up.hidden=true;impactNavObserver=new IntersectionObserver(entries=>{for(const e of entries)up.hidden=e.isIntersecting});impactNavObserver.observe(shortcuts)}}
 }
 const summaryCAHRenderForImpact=render;
 render=function(){if(section==='cah-impact'){renderCAHImpact();return}summaryCAHRenderForImpact()};
@@ -221,3 +224,7 @@ document.head.append(cahImpactStyle);
 const lifetimeStyle=element('style');lifetimeStyle.textContent=`
 .lifetime-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.lifetime-tabs button{flex:0 1 auto;padding:10px 18px}.lifetime-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}.lifetime-card{min-width:0;background:#fff;border:1px solid #dce5ef;border-radius:15px;padding:clamp(12px,2vw,24px);box-shadow:0 5px 18px #203c5c0d}.lifetime-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:3px solid #e6b43f;padding-bottom:8px}.lifetime-title{font-weight:800;font-size:1.55rem;color:#173c5d}.lifetime-period{font-size:.9rem;color:#52677d}.lifetime-caption{font-size:.78rem;color:#64748b}.lifetime-hero{display:flex;align-items:center;gap:16px;margin:12px 0}.lifetime-ring{width:95px;height:95px;border-radius:50%;background:conic-gradient(#26836d var(--achievement),#e8edf2 0);display:grid;place-items:center;flex:none}.lifetime-ring strong{display:grid;place-items:center;background:white;border-radius:50%;width:75px;height:75px;font-size:1.5rem;color:#173c5d}.lifetime-hero h3{margin:2px 0;font-size:1.6rem}.lifetime-hero .tag{margin-right:5px}.lifetime-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.lifetime-stats>div{text-align:center;background:#edf4fa;border-radius:8px;padding:6px 2px;overflow-wrap:anywhere}.lifetime-stats>div:last-child{background:#fff0ef;color:#a13e40}.lifetime-stats small,.lifetime-stats b{display:block}.lifetime-stats b{font-size:clamp(.85rem,1.25vw,1.3rem)}.lifetime-stats small{font-size:.75rem}.lifetime-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.84rem;font-weight:600;justify-content:center}.lifetime-trend h3{font-size:1rem;margin:12px 0 2px}.lifetime-cut{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:.84rem;margin:4px 0}.lifetime-trend svg{width:100%;height:auto;display:block;min-width:0}.lifetime-impact{background:#fff5ed;border-radius:8px;padding:8px;margin:10px 0;font-size:.85rem}.lifetime-impact p{margin:3px 0}.lifetime-timeline{display:flex;flex-wrap:wrap;gap:5px}.lifetime-timeline>div{display:flex;gap:5px;align-items:baseline;padding:4px 6px;border:1px solid #dbe5ef;border-radius:6px;font-size:.75rem}.lifetime-timeline b{color:#315f87}.lifetime-timeline span{overflow-wrap:anywhere}@media(max-width:1000px){.lifetime-grid{grid-template-columns:1fr}}@media(max-width:480px){.lifetime-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 `;document.head.append(lifetimeStyle);
+
+const impactShortcutStyle=element('style');impactShortcutStyle.textContent=`
+.impact-shortcuts{display:flex;flex-wrap:wrap;gap:7px;padding:9px 0 12px}.impact-shortcuts button{background:#edf4fb;border:1px solid #c8d9e9;border-radius:8px;color:#244c70;font-size:.85rem;font-weight:600;padding:8px 14px;cursor:pointer}.impact-shortcuts button:hover{background:#dceaf8}.impact-jump-target{scroll-margin-top:20px}.impact-back-top{position:fixed;bottom:24px;right:24px;z-index:80;border:0;border-radius:24px;padding:11px 17px;background:#214d75;color:white;box-shadow:0 4px 16px #18354d44;font-size:.85rem;font-weight:700;cursor:pointer}.impact-back-top[hidden]{display:none!important}@media(max-width:760px){.impact-back-top{bottom:16px;right:12px;padding:9px 13px}.impact-shortcuts button{flex:1 1 auto;font-size:.78rem;padding:7px 9px}}
+`;document.head.append(impactShortcutStyle);
