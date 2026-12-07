@@ -79,11 +79,13 @@ function impactEventsForYear(r){
  }
  return ordinary.sort((a,b)=>b.yearHours-a.yearHours);
 }
-function impactEventDetails(detail,rows,units){
- const ordered=[...rows].sort((a,b)=>+b.year-+a.year||units.indexOf(a.unit)-units.indexOf(b.unit)),groups=ordered.map(r=>({r,ev:impactEventsForYear(r)}));
- detail.append(element('p','CAH Impact: เฉพาะ D1 / U1 (ปลดเครื่องออกจากระบบ) · Derate เป็นบทปรับ ไม่หัก AAH ตามหลักเกณฑ์ที่กำหนด · % เทียบ CAH เป็นสัดส่วนระยะเวลาเหตุการณ์ ไม่ใช่ชั่วโมงสูญเสีย AAH ที่ยืนยันแล้ว','note'));
+function impactEventDetails(detail,rows,units,options={}){
+ const all=!!options.allEvents,source=options.source||impactEventsForYear;
+ const ordered=[...rows].sort((a,b)=>+b.year-+a.year||units.indexOf(a.unit)-units.indexOf(b.unit)),groups=ordered.map(r=>({r,ev:source(r)}));
+ if(!all)detail.append(element('p','CAH Impact: เฉพาะ D1 / U1 (ปลดเครื่องออกจากระบบ) · Derate เป็นบทปรับ ไม่หัก AAH ตามหลักเกณฑ์ที่กำหนด · % เทียบ CAH เป็นสัดส่วนระยะเวลาเหตุการณ์ ไม่ใช่ชั่วโมงสูญเสีย AAH ที่ยืนยันแล้ว','note'));
+ if(all)detail.append(element('p','แสดงเหตุการณ์รายปีจาก Analysis (ยกเว้น RS) · D1/U1 แสดง % เทียบ CAH · ประเภทอื่นแสดงระยะเวลาและ MWh Loss เท่านั้น · ชั่วโมงตัดตามปี ไม่ใช่ AAH ที่เสียไปจริง · MWh Loss เป็นยอดเต็มรายการ ไม่รวมซ้ำข้ามปี','note'));
  const admin=window.cahImpactService?.isAdmin(),edits=[],suggestions=element('datalist');suggestions.id='impact-factor-options';['ยังไม่ยืนยัน','ภายใน','ภายนอก','ภายในและภายนอก'].forEach(v=>{const o=element('option');o.value=v;suggestions.append(o)});if(admin)detail.append(suggestions);
- const maxH=Math.max(0,...groups.flatMap(g=>g.ev.map(e=>e.yearHours)).filter(Number.isFinite)),maxP=Math.max(0,...groups.flatMap(g=>g.r.cah>0?g.ev.map(e=>e.yearHours/g.r.cah*100):[]).filter(Number.isFinite));
+ const maxH=Math.max(0,...groups.flatMap(g=>g.ev.map(e=>e.yearHours)).filter(Number.isFinite)),maxP=Math.max(0,...groups.flatMap(g=>g.r.cah>0?g.ev.filter(isCAHImpactEvent).map(e=>e.yearHours/g.r.cah*100):[]).filter(Number.isFinite)),maxLoss=Math.max(0,...groups.flatMap(g=>g.ev.map(e=>e.loss)).filter(Number.isFinite));
  const heat=(td,v,max,color='#df6972')=>{if(!Number.isFinite(v)||max<=0)return;td.classList.add('impact-bar-cell');td.style.setProperty('--bar-pct',Math.min(100,Math.max(0,v/max*100))+'%');td.style.setProperty('--bar-color',color);td.title=td.textContent};
  const numCell=(v,max,color,suffix='')=>{const td=element('td',Number.isFinite(v)?f(v,2)+suffix:'—','numeric');heat(td,v,max,color);return td};
  const factorCell=(r,e)=>{const td=element('td'),members=e?.members||[],keys=members.map(m=>({m,key:impactFactorKey(r,m)})),factors=keys.map(({key})=>impactFactorCache?.find(x=>x.key===key)?.factor||'ยังไม่ยืนยัน');
@@ -107,15 +109,15 @@ function impactEventDetails(detail,rows,units){
    }
    summary.append(element('span',ev.length+' รายการ','impact-event-count'));block.append(summary);
    const wrap=element('div',undefined,'impact-event-table-wrap'),table=element('table',undefined,'summary-data-table impact-c1-events impact-compact-events'),cols=element('colgroup');
-   [8,35,15,9,9,10,14].forEach(w=>{const col=element('col');col.style.width=w+'%';cols.append(col)});table.append(cols);
-   const head=element('thead'),hr=element('tr');['หน่วยย่อย','เหตุการณ์','วันที่เริ่ม – สิ้นสุด','ชั่วโมง','Duration (Days)','% เทียบ CAH','ปัจจัย'].forEach(t=>hr.append(element('th',t)));head.append(hr);table.append(head);
+   (all?[10,28,14,9,8,9,9,13]:[8,35,15,9,9,10,14]).forEach(w=>{const col=element('col');col.style.width=w+'%';cols.append(col)});table.append(cols);
+   const head=element('thead'),hr=element('tr');(all?['หน่วย / ประเภท','เหตุการณ์','วันที่เริ่ม – สิ้นสุด','ชั่วโมงในปี','Duration (Days)','% เทียบ CAH (D1/U1)','MWh Loss','ปัจจัย']:['หน่วยย่อย','เหตุการณ์','วันที่เริ่ม – สิ้นสุด','ชั่วโมง','Duration (Days)','% เทียบ CAH','ปัจจัย']).forEach(t=>hr.append(element('th',t)));head.append(hr);table.append(head);
    const body=element('tbody');
-   if(!ev.length){const tr=element('tr'),td=element('td','ไม่พบเหตุการณ์ D1/U1 ในฐานข้อมูล','impact-event-empty');td.colSpan=7;tr.append(td);body.append(tr)}
+   if(!ev.length){const tr=element('tr'),td=element('td',all?'ไม่พบเหตุการณ์ตามตัวกรอง':'ไม่พบเหตุการณ์ D1/U1 ในฐานข้อมูล','impact-event-empty');td.colSpan=all?8:7;tr.append(td);body.append(tr)}
    for(let i=0;i<ev.length;i++){
-    const e=ev[i],tr=element('tr'),description=element('td',e.floodGroup?e.description:e.type+' · '+e.description,'impact-event-description');if(i>=5){tr.classList.add('impact-extra-event');tr.hidden=true}
-    if(i===0||i===5||ev[i-1].unit!==e.unit){let span=1;const end=i<5?Math.min(5,ev.length):ev.length;while(i+span<end&&ev[i+span].unit===e.unit)span++;const u=element('td',e.unit,'impact-event-subunit');u.rowSpan=span;tr.append(u)}
+    const e=ev[i],tr=element('tr'),description=element('td',all?e.description:e.floodGroup?e.description:e.type+' · '+e.description,'impact-event-description');if(i>=5){tr.classList.add('impact-extra-event');tr.hidden=true}
+    if(all){const u=element('td',e.unit+' · '+e.type,'impact-event-subunit');if(isCAHImpactEvent(e))u.append(element('small','CAH Impact','tag no'));tr.append(u)}else if(i===0||i===5||ev[i-1].unit!==e.unit){let span=1;const end=i<5?Math.min(5,ev.length):ev.length;while(i+span<end&&ev[i+span].unit===e.unit)span++;const u=element('td',e.unit,'impact-event-subunit');u.rowSpan=span;tr.append(u)}
     if(e.floodGroup)description.title='รวมระยะเวลาไม่ซ้ำ '+e.members.length+' รายการ';
-    const start=e.clipStart??Date.parse(e.start),end=e.clipEnd??Date.parse(e.end),dateCell=element('td',undefined,'impact-event-date');dateCell.append(element('span',eventDate(start)),element('span','– '+eventDate(end)));if(e.floodGroup)dateCell.title='ช่วงวันที่ของเหตุการณ์น้ำท่วมที่รวมไว้ (ระยะเวลาไม่นับช่วงซ้อนซ้ำ)';const days=Number.isFinite(e.yearHours)?e.yearHours/24:null;tr.append(description,dateCell,numCell(e.yearHours,maxH,'#df6972'),numCell(days,maxH/24,'#df6972'),numCell(r.cah>0?e.yearHours/r.cah*100:null,maxP,'#df6972','%'),factorCell(r,e));body.append(tr);
+    const start=e.clipStart??Date.parse(e.start),end=e.clipEnd??Date.parse(e.end),dateCell=element('td',undefined,'impact-event-date');dateCell.append(element('span',eventDate(start)),element('span','– '+eventDate(end)));if(e.floodGroup)dateCell.title='ช่วงวันที่ของเหตุการณ์น้ำท่วมที่รวมไว้ (ระยะเวลาไม่นับช่วงซ้อนซ้ำ)';const days=Number.isFinite(e.yearHours)?e.yearHours/24:null,impacts=isCAHImpactEvent(e),color=impacts?'#df6972':eventKind(e)==='plan'?'#e7bb70':'#aab7c5';tr.append(description,dateCell,numCell(e.yearHours,maxH,color),numCell(days,maxH/24,color),numCell(impacts&&r.cah>0?e.yearHours/r.cah*100:null,maxP,'#df6972','%'));if(all)tr.append(numCell(e.loss,maxLoss,'#df6972'));tr.append(factorCell(r,e));body.append(tr);
    }
    table.append(body);wrap.append(table);block.append(wrap);if(ev.length>5){const more=element('button','ดูทั้งหมด '+ev.length+' เหตุการณ์','impact-more-events');more.type='button';more.setAttribute('aria-expanded','false');more.onclick=()=>{const expanded=more.getAttribute('aria-expanded')==='true';body.querySelectorAll('.impact-extra-event').forEach(tr=>tr.hidden=expanded);more.setAttribute('aria-expanded',String(!expanded));more.textContent=expanded?'ดูทั้งหมด '+ev.length+' เหตุการณ์':'ย่อเหลือ 5 เหตุการณ์'};const actions=element('div',undefined,'impact-event-actions');actions.append(more);block.append(actions)}yearGroup.append(block);
   }
@@ -124,7 +126,7 @@ function impactEventDetails(detail,rows,units){
  if(!years.length)cards.append(element('p','ไม่มีข้อมูลรายปี','note'));detail.append(cards);
  const status=element('p','','note');status.setAttribute('role','status');detail.append(status);
  if(admin){const save=element('button','บันทึกปัจจัย');save.disabled=impactFactorCache===null;save.onclick=async()=>{const items=[...new Map(edits.map(e=>({key:e.key,factor:e.input.value.trim()||'ยังไม่ยืนยัน',original:e.original})).filter(e=>e.factor!==e.original).map(({key,factor})=>[key,{key,factor}])).values()];if(!items.length){status.textContent='ไม่มีการเปลี่ยนแปลง';return}save.disabled=true;status.textContent='กำลังบันทึก…';try{await window.cahImpactService.save(items);impactFactorCache=await window.cahImpactService.read();const actual=new Map(impactFactorCache.map(e=>[e.key,e.factor]));edits.forEach(e=>{if(actual.has(e.key))e.original=actual.get(e.key)});if(items.some(e=>actual.get(e.key)!==e.factor))throw Error('ข้อมูลที่อ่านกลับไม่ตรงกับที่บันทึก');status.textContent='บันทึกลง CAH DB แล้ว'}catch(e){status.textContent='บันทึกไม่สำเร็จ: '+e.message}finally{save.disabled=false}};detail.append(save)}
- if(impactFactorCache===null&&!impactFactorLoading&&window.cahImpactService){impactFactorLoading=true;window.cahImpactService.read().then(v=>{impactFactorCache=v;if(section==='cah-impact')renderCAHImpact()}).catch(e=>{status.textContent='โหลดปัจจัยไม่สำเร็จ: '+e.message}).finally(()=>impactFactorLoading=false)}
+ if(impactFactorCache===null&&!impactFactorLoading&&window.cahImpactService){impactFactorLoading=true;window.cahImpactService.read().then(v=>{impactFactorCache=v;if(section==='cah-impact')renderCAHImpact();else if(section==='event-analysis')renderEventAnalysis()}).catch(e=>{status.textContent='โหลดปัจจัยไม่สำเร็จ: '+e.message}).finally(()=>impactFactorLoading=false)}
 }
 function renderCAHImpactC1(host,unit='CHN-C1'){
  const prior=summaryCAHUnit;let rows;try{summaryCAHUnit=unit;rows=summaryCAHAnnual()}finally{summaryCAHUnit=prior}
