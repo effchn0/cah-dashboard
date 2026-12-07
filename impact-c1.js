@@ -136,7 +136,7 @@ function renderCAHImpactC1(host,unit='CHN-C1'){
  annual.append(tableWrap);const complete=rows.filter(r=>r.final&&r.valid),failed=complete.filter(r=>r.aah<r.cah);
  annual.append(element('p','ปีสมบูรณ์ '+complete.length+' ปี · ครบ '+(complete.length-failed.length)+' · ไม่ครบ '+failed.length,'note'));
 
- const detail=card('เหตุการณ์และผล CAH ทุกปี');impactEventDetails(detail,rows,[unit]);
+ const detail=card('เหตุการณ์รายปี');impactEventDetails(detail,rows,[unit]);
 }
 const impactC1Style=element('style');impactC1Style.textContent=`
  .impact-c1-chart,.impact-c1-chart-scroll{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.impact-c1-chart .legend{display:flex;flex-wrap:wrap;gap:8px 16px}.impact-c1-chart-scroll svg{display:block;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important}
