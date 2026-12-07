@@ -178,6 +178,54 @@ const summaryCAHStyles=element('style');summaryCAHStyles.textContent=`
 renderSummaryCAH();
 
 /* Combine C21/C22 event tables already stored in Summary_Sections. */
+function impactMaintenanceHistory(host,units){
+ const panel=annualPanel('Maintenance History: Year-by-Year · ประวัติและแผนซ่อม'),body=element('div',undefined,'impact-maint-body');
+ const data=summaryCAHData||{},history=data.sections?.find(r=>r.id==='DOC3-3'||(/Maintenance History: Year-by-Year/.test(r.title||'')&&/Chart \(barChart\)/.test(r.body||''))),charts=(history?.body||'').split('Chart (barChart):').slice(1);
+ const points=new Map(),key=(u,y)=>u+'|'+y;
+ const add=(u,y,item)=>points.set(key(u,y),{unit:u,year:y,...item});
+ for(const [i,u] of ['CHN-C21','CHN-C22'].entries()){
+  if(!units.includes(u)||!charts[i])continue;
+  const found=new Map();
+  for(const line of charts[i].split('\n')){
+   const kind=line.startsWith('CI:')?'CI':line.startsWith('MO และงานร่วม:')?'MO':null;if(!kind)continue;
+   for(const m of line.matchAll(/พ\.ศ\.\s*(\d{4})\s*=\s*([0-9.]+)/g)){const y=+m[1]-543,v=+m[2];if(!found.has(y))found.set(y,{CI:0,MO:0});found.get(y)[kind]=v}
+  }
+  for(const [y,v] of found)add(u,y,{ci:v.CI,mo:v.MO,kind:v.MO>0?'MO':v.CI>0?'CI':'-',source:'รายงาน 1.4 · PO+PE ของรอบ CI/MO',partial:u==='CHN-C22'&&y===2025});
+ }
+ // For years outside the extracted report, use explicit CI/MO planned-event records, not total annual POH.
+ const previous=summaryCAHUnit;
+ for(const u of units){
+  let rows=[];try{summaryCAHUnit=u;rows=summaryCAHAnnual()}finally{summaryCAHUnit=previous}
+  for(const r of rows){
+   const y=+r.year;if(points.has(key(u,y)))continue;
+   const ev=annualEvents(u,String(y)).filter(e=>['PO','PE'].includes(e.type));
+   const mo=ev.filter(e=>/\bMO\b|Major Overhaul|Major Inspection/i.test(e.description||''));
+   const ci=ev.filter(e=>/\bCI\b|Combustion Inspection/i.test(e.description||'')&&!mo.includes(e));
+   const total=list=>unionEventIntervals(list).reduce((n,[a,b])=>n+(b-a)/86400000,0);
+   if(mo.length||ci.length)add(u,y,{ci:total(ci),mo:total(mo),kind:mo.length?'MO':'CI',source:'Event PO+PE ที่ระบุ CI/MO โดยตรง · อาจไม่รวมงานต่อเนื่อง',partial:y>=CURRENT});
+   else if(u==='CHN-C21'&&y===2026){const doc=data.sections?.find(x=>x.id==='DOC3-8');const m=(doc?.body||'').match(/C21: CI[^;\n]*?หยุด\s*([\d.]+)\s*วัน/);if(m)add(u,y,{ci:+m[1],mo:0,kind:'CI',source:'รายงาน 1.4 หน้า 8 · ข้อมูลถึง ก.ย. 2569',partial:true});else add(u,y,{kind:'missing'})}
+   else add(u,y,{kind:'missing'});
+  }
+  for(const p of (data.maintenance||[]).filter(p=>p.unit===u&&+p.year>=CURRENT)){
+   const y=+p.year,days=Number.isFinite(p.days)?p.days:Number.isFinite(p.hours)?p.hours/24:null,kind=/\bMO\b/i.test(p.job||'')?'MO':/\bCI\b/i.test(p.job||'')?'CI':'-';
+   if(!points.has(key(u,y))||points.get(key(u,y)).kind==='missing')add(u,y,{ci:kind==='CI'?days:0,mo:kind==='MO'?days:0,kind:days===null?'missing':kind,days,plan:true,source:'Summary_MaintenancePlan · '+(p.job||'ไม่ระบุ')});
+  }
+ }
+ const entries=[...points.values()],years=[...new Set(entries.map(p=>p.year))].sort((a,b)=>a-b),max=Math.max(10,Math.ceil(Math.max(0,...entries.map(p=>(p.ci||0)+(p.mo||0)))/10)*10);
+ const legend=element('div',undefined,'impact-maint-legend');for(const [label,cls] of [['CI จริง','ci'],['MO / งานร่วม จริง','mo'],['แผน CI','ci plan'],['แผน MO','mo plan']]){const item=element('span');item.append(element('i',undefined,'maint-swatch '+cls),document.createTextNode(label));legend.append(item)}body.append(legend);
+ const grid=element('div',undefined,'impact-maint-grid');grid.style.setProperty('--maint-cols',units.length);
+ for(const u of units){const col=element('section',undefined,'impact-maint-unit');col.append(element('h3',u));const axis=element('div',undefined,'impact-maint-axis');for(let i=0;i<=5;i++)axis.append(element('span',f(max*i/5,0)));col.append(axis);
+  for(const y of years){const p=points.get(key(u,y)),row=element('div',undefined,'impact-maint-row'+(p?.plan?' plan-row':'')+(y===CURRENT?' current-row':'')),label=element('span',String(y),'impact-maint-year'),track=element('div',undefined,'impact-maint-track');row.append(label,track);
+   if(!p||p.kind==='missing'){track.append(element('span',p?.plan?'— ไม่ระบุแผน':'— ไม่มีข้อมูล','impact-maint-empty'))}
+   else if(p.kind==='-'){track.append(element('span','—','impact-maint-empty'))}
+   else{for(const k of ['ci','mo']){const v=p[k];if(!Number.isFinite(v)||v<=0)continue;const bar=element('div',undefined,'impact-maint-bar '+k+(p.plan?' plan':''));bar.style.width=(v/max*100)+'%';bar.title=u+' '+y+' · '+k.toUpperCase()+' · '+f(v,2)+' วัน · '+p.source+(p.partial?' · ข้อมูลยังไม่สมบูรณ์':'');track.append(bar)}const value=element('span',f((p.ci||0)+(p.mo||0),1)+(p.partial?'*':''),'impact-maint-value');track.append(value)}
+   col.append(row);
+  }grid.append(col)
+ }body.append(grid);
+ body.append(element('p','หน่วย: วัน · ประวัติ C21/C22 ใช้รายงาน 1.4 (PO+PE ของรอบ CI/MO); ปีนอกช่วงรายงานใช้ Event ที่ระบุงานโดยตรงเมื่อมีข้อมูล · * ข้อมูลยังไม่สมบูรณ์ รวมถึง C22 ปี 2025 ก่อนน้ำท่วม · แผนใช้ Summary_MaintenancePlan เท่าที่ระบุ ไม่ใช่ POH ตามสัญญา','note'));
+ panel.append(body);host.append(panel);
+}
+
 let cahImpactUnit='CHN-C1',impactNavObserver=null;
 function renderCAHImpact(){
  impactNavObserver?.disconnect();impactNavObserver=null;
@@ -196,8 +244,9 @@ function renderCAHImpact(){
  if(['CHN-C1','CHN-C21','CHN-C22'].includes(cahImpactUnit)&&typeof renderCAHImpactC1==='function')renderCAHImpactC1(host,cahImpactUnit);
  else if(cahImpactUnit==='CHN-C2'&&typeof renderCAHImpactC2==='function')renderCAHImpactC2(host);
  else host.append(element('p','โหลด CAH Impact ไม่สำเร็จ กรุณารีเฟรช','note'));
+ if(typeof impactMaintenanceHistory==='function'){impactMaintenanceHistory(host,cahImpactUnit==='CHN-C2'?['CHN-C21','CHN-C22']:[cahImpactUnit]);}
  const sections=[...host.children].filter(el=>el.matches('.annual-panel,.impact-page'));
- if(sections.length){const shortcuts=element('nav',undefined,'impact-shortcuts');shortcuts.setAttribute('aria-label','ทางลัดหัวข้อ CAH Impact');const labels=['กราฟและตารางรายปี','ผล CAH รายปี','เหตุการณ์ทุกปี'];sections.forEach((target,i)=>{target.classList.add('impact-jump-target');const b=element('button',labels[i]||target.querySelector('h2')?.textContent||'หัวข้อ '+(i+1));b.type='button';b.onclick=()=>target.scrollIntoView({behavior:'smooth',block:'start'});shortcuts.append(b)});tabs.after(shortcuts);const up=element('button','↑ กลับด้านบน','impact-back-top');up.type='button';up.setAttribute('aria-label','กลับไปยังเมนูทางลัดด้านบน');up.onclick=()=>tabs.scrollIntoView({behavior:'smooth',block:'start'});host.append(up);if(typeof IntersectionObserver==='function'){up.hidden=true;impactNavObserver=new IntersectionObserver(entries=>{for(const e of entries)up.hidden=e.isIntersecting});impactNavObserver.observe(shortcuts)}}
+ if(sections.length){const shortcuts=element('nav',undefined,'impact-shortcuts');shortcuts.setAttribute('aria-label','ทางลัดหัวข้อ CAH Impact');const labels=['กราฟและตารางรายปี','ผล CAH รายปี','เหตุการณ์รายปี','ประวัติและแผนซ่อม'];sections.forEach((target,i)=>{target.classList.add('impact-jump-target');const b=element('button',labels[i]||target.querySelector('h2')?.textContent||'หัวข้อ '+(i+1));b.type='button';b.onclick=()=>target.scrollIntoView({behavior:'smooth',block:'start'});shortcuts.append(b)});tabs.after(shortcuts);const up=element('button','↑ กลับด้านบน','impact-back-top');up.type='button';up.setAttribute('aria-label','กลับไปยังเมนูทางลัดด้านบน');up.onclick=()=>tabs.scrollIntoView({behavior:'smooth',block:'start'});host.append(up);if(typeof IntersectionObserver==='function'){up.hidden=true;impactNavObserver=new IntersectionObserver(entries=>{for(const e of entries)up.hidden=e.isIntersecting});impactNavObserver.observe(tabs)}}
 }
 const summaryCAHRenderForImpact=render;
 render=function(){if(section==='cah-impact'){renderCAHImpact();return}summaryCAHRenderForImpact()};
@@ -226,5 +275,6 @@ const lifetimeStyle=element('style');lifetimeStyle.textContent=`
 `;document.head.append(lifetimeStyle);
 
 const impactShortcutStyle=element('style');impactShortcutStyle.textContent=`
-.impact-shortcuts{position:static;display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:7px;padding:9px 0 12px;margin-left:auto;width:100%;box-sizing:border-box}.impact-shortcuts button{background:#edf4fb;border:1px solid #c8d9e9;border-radius:8px;color:#244c70;font-size:.85rem;font-weight:600;padding:8px 14px;cursor:pointer}.impact-shortcuts button:hover{background:#dceaf8}.impact-jump-target{scroll-margin-top:20px}.impact-back-top{position:fixed;bottom:24px;right:24px;z-index:80;border:0;border-radius:24px;padding:11px 17px;background:#214d75;color:white;box-shadow:0 4px 16px #18354d44;font-size:.85rem;font-weight:700;cursor:pointer}.impact-back-top[hidden]{display:none!important}@media(max-width:760px){.impact-back-top{bottom:16px;right:12px;padding:9px 13px}.impact-shortcuts button{flex:0 1 auto;font-size:.78rem;padding:7px 9px}}
+.impact-shortcuts{position:sticky!important;top:0;z-index:45;display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:7px;padding:7px 0;margin-left:auto;width:100%;box-sizing:border-box;background:rgba(248,250,252,.97);border-bottom:1px solid #e0e8f1}.impact-shortcuts button{background:#edf4fb;border:1px solid #c8d9e9;border-radius:8px;color:#244c70;font-size:.85rem;font-weight:600;padding:8px 14px;cursor:pointer}.impact-shortcuts button:hover{background:#dceaf8}.impact-jump-target{scroll-margin-top:82px}.impact-back-top{position:fixed;bottom:24px;right:24px;z-index:80;border:0;border-radius:24px;padding:11px 17px;background:#214d75;color:white;box-shadow:0 4px 16px #18354d44;font-size:.85rem;font-weight:700;cursor:pointer}.impact-back-top[hidden]{display:none!important}@media(max-width:760px){.impact-back-top{bottom:16px;right:12px;padding:9px 13px}.impact-shortcuts button{flex:0 1 auto;font-size:.78rem;padding:7px 9px}}
+.impact-maint-body{padding:10px 16px 15px}.impact-maint-grid{display:grid;grid-template-columns:repeat(var(--maint-cols),minmax(0,1fr));gap:22px}.impact-maint-unit h3{text-align:center;margin:8px 0 12px;font-size:1rem;color:#27455f}.impact-maint-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 18px;margin:4px 0 12px;color:#34516c;font-size:.83rem}.impact-maint-legend span{display:inline-flex;align-items:center;gap:6px}.maint-swatch{width:19px;height:11px;border-radius:3px;display:inline-block}.impact-maint-bar.ci,.maint-swatch.ci{background:#287eaf}.impact-maint-bar.mo,.maint-swatch.mo{background:#da9940}.impact-maint-bar.plan,.maint-swatch.plan{background-image:repeating-linear-gradient(135deg,#ffffff88 0,#ffffff88 3px,transparent 3px,transparent 7px);border:1px solid #6c849b;box-sizing:border-box}.impact-maint-axis{margin-left:56px;margin-right:46px;display:flex;justify-content:space-between;font-size:11px;color:#64748b}.impact-maint-row{display:grid;grid-template-columns:50px minmax(0,1fr);gap:6px;align-items:center;min-height:25px;border-bottom:1px solid #edf1f6}.impact-maint-row.plan-row{background:#f4f8fc}.impact-maint-row.current-row{border-bottom:2px dashed #94abc0}.impact-maint-year{font-size:12px;text-align:right;font-weight:600;color:#52677d}.impact-maint-track{display:flex;align-items:center;min-width:0;padding-right:46px;box-sizing:border-box;background:repeating-linear-gradient(to right,transparent 0,transparent calc(20% - 1px),#e9eff5 calc(20% - 1px),#e9eff5 20%);position:relative}.impact-maint-bar{height:16px;flex-shrink:0;border-radius:3px}.impact-maint-value{font-size:11px;font-weight:700;color:#29465e;white-space:nowrap;margin-left:5px}.impact-maint-empty{font-size:11px;color:#8797a8}.impact-maint-body .note{font-size:11px;margin-top:12px}@media(max-width:760px){.impact-maint-grid{grid-template-columns:1fr;gap:10px}.impact-jump-target{scroll-margin-top:120px}.impact-maint-body{padding:8px}}
 `;document.head.append(impactShortcutStyle);
