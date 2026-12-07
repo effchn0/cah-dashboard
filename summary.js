@@ -78,6 +78,7 @@ function summaryCAHOverview(host){
   if(base>0)svg.append(svgEl('path',{d:'M '+(left-6)+' '+(bottom-9)+' l 12 6 m -12 0 l 12 6',fill:'none',stroke:'#182d43','stroke-width':2}));
   const txt=(xx,yy,label,color,size=12,weight=600)=>svgEl('text',{x:xx,y:yy,'text-anchor':'middle','font-size':size,'font-weight':weight,fill:color},label);
   const scopeType=(u,yr,r)=>{
+   if(String(yr)==='2014'&&['CHN-C21','CHN-C22'].includes(u))return {label:'-',guess:false};
    if(!r)return {label:'—',guess:false};
    const scope=maintenanceFor(u,yr).map(j=>j.label).join(' ');
    const mo=/\bMO\b|Major Overhaul|Major Inspection/i.test(scope),ci=/\bCI\b|Combustion Inspection/i.test(scope);
@@ -105,7 +106,7 @@ function summaryCAHOverview(host){
    const status=!r.final?'partial':gap(r)>0?'no':'yes',color=status==='partial'?'#64748b':status==='no'?'#b13c45':'#23734d',bg=status==='partial'?'#e9edf3':status==='no'?'#fce1e2':'#dcf3e5';
    const tag=svgEl('rect',{x:xx-Math.min(step*.43,34),y:bottom+9,width:Math.min(step*.86,68),height:24,rx:6,fill:bg,stroke:color,'stroke-width':.7});tag.append(svgEl('title',{},r.year+' · '+(status==='partial'?'ปีหรือข้อมูลไม่สมบูรณ์':status==='no'?'ไม่ครบ CAH':'ครบ CAH')));svg.append(tag,txt(xx,bottom+25,r.year,color,13,700));
    const scopes=units.map((u,j)=>scopeType(u,r.year,r.rs[j]));
-   const parts=scopes.flatMap((z,j)=>z.label.split('/').map((label,k)=>({label:label+(z.guess&&k===0?'*':''),mo:label==='MO',unit:units[j],guess:z.guess})));
+   const parts=scopes.every(z=>z.label==='-')?[{label:'-',mo:false}]:scopes.flatMap((z,j)=>z.label.split('/').map((label,k)=>({label:label+(z.guess&&k===0?'*':''),mo:label==='MO',unit:units[j],guess:z.guess})));
    const widths=parts.map(z=>Math.max(12,z.label.length*7+ (z.mo?8:2))),total=widths.reduce((n,v)=>n+v,0)+Math.max(0,parts.length-1)*5,scale=Math.min(1,(step-5)/Math.max(1,total));
    const scopeGroup=svgEl('g',{transform:'translate('+xx+' '+(bottom+43)+') scale('+scale+')'});
    scopeGroup.append(svgEl('title',{},units.map((u,j)=>u+' '+scopes[j].label+(scopes[j].guess?' (ประมาณจาก POH: >400 ชม. = MO)':'')).join(' · ')));
