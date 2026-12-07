@@ -56,14 +56,14 @@ function impactC1Chart(rows,unit='CHN-C1'){
 function renderCAHImpactC1(host,unit='CHN-C1'){
  const prior=summaryCAHUnit;let rows;try{summaryCAHUnit=unit;rows=summaryCAHAnnual()}finally{summaryCAHUnit=prior}
  const card=title=>{const p=element('section',undefined,'impact-page'),cap=element('div',undefined,'impact-page-cap'),body=element('div',undefined,'impact-page-content');cap.append(element('h2',title));p.append(cap,body);host.append(p);return body};
- card('CAH เทียบ AAH · '+unit).append(impactC1Chart(rows,unit));
+ availabilityBars(host,[unit],rows.map(r=>String(r.year)),rows,impactC1Chart(rows,unit));
  const annual=card(unit+' · ผล CAH รายปี'),values=rows.map(r=>[r.year,maintenanceFor(unit,r.year).map(j=>j.label).join(' · ')||'ยังไม่ระบุ',r.cah,r.aah,r.po,r.up,r.valid?Math.max(0,r.cah-r.aah):null,!r.final?'ระหว่างปี / ไม่ครบปี':!r.valid?'ไม่มีค่าเปรียบเทียบ':r.aah>=r.cah?'ครบ CAH':'ไม่ครบ CAH']);
  const tableWrap=summaryCAHTable(['ปี','Scope งาน','CAH (ชม.)','AAH (ชม.)','P/O (ชม.)','U/P (ชม.)','ขาด CAH (ชม.)','ผล'],values,{heat:true});
  tableWrap.querySelector('table').classList.add('impact-c1-annual');
  tableWrap.querySelectorAll('tbody tr').forEach((tr,i)=>{const cells=tr.querySelectorAll('td');if(cells.length!==8)return;cells[0].style.backgroundColor='';const td=cells[7],label=values[i][7];td.replaceChildren(element('span',label,'tag '+(label==='ครบ CAH'?'yes':label==='ไม่ครบ CAH'?'no':'partial')))});
  annual.append(tableWrap);const complete=rows.filter(r=>r.final&&r.valid),failed=complete.filter(r=>r.aah<r.cah);
  annual.append(element('p','ปีสมบูรณ์ '+complete.length+' ปี · ครบ '+(complete.length-failed.length)+' · ไม่ครบ '+failed.length,'note'));
- availabilityBars(host,[unit],rows.map(r=>String(r.year)),rows);
+
  const detail=card('เหตุการณ์ในปีที่ไม่ครบ CAH'),wrap=element('div',undefined,'summary-table-wrap'),table=element('table',undefined,'summary-data-table impact-c1-events'),cols=element('colgroup');
  [6,8,9,38,10,11,18].forEach(w=>{const col=element('col');col.style.width=w+'%';cols.append(col)});table.append(cols);
  const thead=element('thead'),hr=element('tr');['ปี','หน่วย','ขาด (ชม.)','เหตุการณ์ที่กระทบสูงสุด','ชั่วโมง','% เทียบ CAH¹','ปัจจัย'].forEach(t=>hr.append(element('th',t)));thead.append(hr);table.append(thead);
