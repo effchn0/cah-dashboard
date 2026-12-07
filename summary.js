@@ -24,9 +24,9 @@ async function loadSummaryCAH(force=false){
 function summaryCAHUnits(){return summaryCAHUnit==='C2'?['CHN-C21','CHN-C22']:[summaryCAHUnit]}
 function summaryCAHSource(id,page){const source=summaryCAHData?.sources.find(s=>s.source_id===id)||summaryCAHData?.archiveIndex?.find(s=>s.source_id===id);return (source?.name||id||'AAH Report ล่าสุดใน CAH DB')+(page?' · หน้า '+page:'')}
 function summaryCAHAnnual(){
- const allowed=summaryCAHUnits(),legacy=summaryCAHData.annual.filter(r=>allowed.includes(r.unit)).map(r=>({...r,year:String(r.year),valid:Number.isFinite(r.cah)&&Number.isFinite(r.aah),final:+r.year<new Date().getFullYear()&&r.scope!=='COD partial',months:r.scope==='COD partial'||+r.year===2026?null:12,origin:'เอกสาร',gap:Math.max(0,r.cah-r.aah)}));
+ const allowed=summaryCAHUnits(),legacy=summaryCAHData.annual.filter(r=>allowed.includes(r.unit)).map(r=>({...r,year:String(r.year),valid:Number.isFinite(r.cah)&&Number.isFinite(r.aah),final:+r.year<CURRENT&&r.scope!=='COD partial',months:r.scope==='COD partial'||+r.year>=CURRENT?null:12,origin:'เอกสาร',gap:Math.max(0,r.cah-r.aah)}));
  const merged=new Map(legacy.map(r=>[r.unit+':'+r.year,r]));
- for(const r of records.filter(r=>allowed.includes(r.unit))){const prior=merged.get(r.unit+':'+r.year);merged.set(r.unit+':'+r.year,{...r,origin:'AAH Report ล่าสุด',prior,source_id:null,page:null,final:prior?.scope==='COD partial'?false:r.final,months:prior?.scope==='COD partial'?null:r.months})}
+ for(const r of records.filter(r=>allowed.includes(r.unit))){const prior=merged.get(r.unit+':'+r.year);merged.set(r.unit+':'+r.year,{...r,origin:'AAH Report ล่าสุด',prior,source_id:null,page:null,final:+r.year<CURRENT&&prior?.scope!=='COD partial'&&r.final&&r.months===12,months:prior?.scope==='COD partial'?null:r.months})}
  return [...merged.values()].sort((a,b)=>+a.year-+b.year||a.unit.localeCompare(b.unit));
 }
 function summaryCAHTable(headers,rows,options={}){
@@ -58,18 +58,18 @@ function summaryCAHOverview(host){
   const recordsByYear=years.map(year=>{
    const rs=units.map(u=>source.find(r=>r.unit===u&&String(r.year)===year)),present=rs.every(Boolean);
    const mean=k=>present&&rs.every(r=>num(r[k]))?rs.reduce((n,r)=>n+r[k],0)/units.length:null;
-   const comparable=present&&rs.every(valid),final=comparable&&rs.every(r=>r.final);
+   const comparable=present&&rs.every(valid),final=+year<CURRENT&&comparable&&rs.every(r=>r.final&&r.months===12);
    const matched= !paired||!present?present:(rs.every(r=>r.final)||((rs[0].months!=null&&rs[0].months===rs[1].months)||(rs.every(r=>r.prior?.scope==='COD partial'||r.scope==='COD partial'))));
    return {year,rs,cah:mean('cah'),aah:mean('aah'),po:mean('po'),up:mean('up'),valid:comparable&&matched,final:final&&matched,matched};
   });
-  const closed=recordsByYear.filter(r=>r.final&&r.valid),failed=closed.filter(r=>gap(r)>0),met=closed.length-failed.length,rate=closed.length?100*met/closed.length:null,avg=k=>closed.length&&closed.every(r=>num(r[k]))?closed.reduce((n,r)=>n+r[k],0)/closed.length:null;
+  const closed=recordsByYear.filter(r=>+r.year<CURRENT&&r.final&&r.valid),failed=closed.filter(r=>gap(r)>0),met=closed.length-failed.length,rate=closed.length?100*met/closed.length:null,avg=k=>closed.length&&closed.every(r=>num(r[k]))?closed.reduce((n,r)=>n+r[k],0)/closed.length:null;
   const totalGap=closed.length?failed.reduce((n,r)=>n+gap(r),0):null,totalCah=closed.length?closed.reduce((n,r)=>n+r.cah,0):null,avgPh=closed.length?closed.reduce((n,r)=>n+((+r.year%4===0&&(+r.year%100!==0||+r.year%400===0))?8784:8760),0)/closed.length:null;
   const card=element('section',undefined,'lifetime-card'),head=element('div',undefined,'lifetime-head');
   head.append(element('div',title,'lifetime-title'),element('span',years.length?years[0]+' – '+years.at(-1):'ไม่มีข้อมูล','lifetime-period'));card.append(head);
   card.append(element('p',paired?'ค่าเฉลี่ย C21 + C22 รายปี · เฉพาะช่วงข้อมูลตรงกัน':'ตั้งแต่ปีแรกที่มีข้อมูลถึงปีล่าสุด','lifetime-caption'));
   const hero=element('div',undefined,'lifetime-hero'),ring=element('div',undefined,'lifetime-ring');ring.style.setProperty('--achievement',(rate??0)+'%');ring.append(element('strong',rate===null?'—':f(rate,0)+'%'));
-  const outcome=element('div');outcome.append(element('small','ความสำเร็จ CAH · ปีสมบูรณ์'),element('h3',met+' / '+closed.length+' ปี'),element('span','ครบ '+met+' ปี','tag yes'),element('span','ไม่ครบ '+failed.length+' ปี','tag no'));hero.append(ring,outcome);card.append(hero);
-  const stats=element('div',undefined,'lifetime-stats');
+  const outcome=element('div');outcome.append(element('small','ความสำเร็จ CAH · '+(closed.length?closed[0].year+'–'+closed.at(-1).year:'ไม่มีปีสมบูรณ์')),element('h3',met+' / '+closed.length+' ปี'),element('span','ครบ '+met+' ปี','tag yes'),element('span','ไม่ครบ '+failed.length+' ปี','tag no'));hero.append(ring,outcome);card.append(hero);
+  const stats=element('div',undefined,'lifetime-stats');stats.setAttribute('aria-label','สถิติปีปฏิทินสมบูรณ์ ไม่รวมปี '+CURRENT);
   for(const [label,value,denom,basis] of [['CAH เฉลี่ย',avg('cah'),avgPh,'PH'],['AAH เฉลี่ย',avg('aah'),avg('cah'),'CAH'],['POH เฉลี่ย',avg('po'),avgPh,'PH'],['UOH เฉลี่ย',avg('up'),avgPh,'PH'],['ขาดสะสม',totalGap,totalCah,'CAH']]){const cell=element('div'),pct=num(value)&&num(denom)&&denom>0?' ('+f(value/denom*100,2)+'%)':'';cell.append(element('small',label),element('b',fmt(value)),element('small','ชม.'+pct));cell.title=label+' · % เทียบ '+basis+(label==='ขาดสะสม'?' สะสม':' เฉลี่ย');stats.append(cell)}card.append(stats);
   const plot=element('div',undefined,'lifetime-trend');plot.append(element('h3','CAH / AAH · แนวโน้มตั้งแต่เริ่มเดินเครื่อง'));const control=element('label',undefined,'availability-all lifetime-cut'),check=element('input');check.type='checkbox';check.checked=summaryLifetimeCut;check.onchange=()=>{summaryLifetimeCut=check.checked;renderSummaryCAH()};control.append(check,document.createTextNode(' ตัดแกน Y'));plot.append(control);
   const w=Math.max(1100,years.length*76+80),h=404,left=64,right=16,top=34,bottom=292,step=(w-left-right)/Math.max(1,years.length),x=i=>left+step*(i+.5),topV=Math.max(9000,...recordsByYear.flatMap(r=>[r.cah,r.aah,(r.aah??0)+(r.po??0)+(r.up??0)]).filter(num)),anchors=recordsByYear.filter(r=>r.valid).flatMap(r=>[r.aah,r.cah]).filter(v=>num(v)&&v>0),base=summaryLifetimeCut&&anchors.length?Math.max(0,Math.floor(Math.min(...anchors)*.9/500)*500):0,y=v=>bottom-(Math.max(base,v)-base)/(topV-base)*(bottom-top);
@@ -112,7 +112,7 @@ function summaryCAHOverview(host){
    scopeGroup.append(svgEl('title',{},units.map((u,j)=>u+' '+scopes[j].label+(scopes[j].guess?' (ประมาณจาก POH: >400 ชม. = MO)':'')).join(' · ')));
    let cursor=-total/2;
    parts.forEach((z,j)=>{const width=widths[j],center=cursor+width/2;if(z.mo)scopeGroup.append(svgEl('rect',{x:cursor,y:-10,width,height:18,rx:5,fill:'#7c3aed'}));scopeGroup.append(txt(center,4,z.label,z.mo?'#fff':'#34516c',12,700));cursor+=width;if(j<parts.length-1){scopeGroup.append(txt(cursor+2.5,4,'/','#64748b',10,500));cursor+=5}});svg.append(scopeGroup);
-   const ratio=r.valid&&r.cah>0?r.aah/r.cah*100:null,delta=ratio===null?null:ratio-100;
+   const ratio=r.final&&r.valid&&r.cah>0?r.aah/r.cah*100:null,delta=ratio===null?null:ratio-100;
    svg.append(txt(xx,bottom+68,ratio===null?'—':f(ratio,1)+'%',color,13,700));
    const deltaLabel=delta===null?'—':Math.abs(delta)<.000001?'พอดี':(delta>0?'+':'−')+f(Math.abs(delta),1)+'%';
    svg.append(txt(xx,bottom+86,deltaLabel,color,11,600));
