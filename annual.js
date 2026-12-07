@@ -1,6 +1,8 @@
 let chnMode='overview';
 const ANNUAL_COLORS={aah:'#418bb4',plan:'#d3a34b',unplan:'#ce6062',other:'#78889c'};
 function eventKind(e){if(e.floodGroup)return e.groupKind;return ['PO','PE','PD'].includes(e.type)?'plan':['U1','U2','U3','SF','D1','D2','D3'].includes(e.type)?'unplan':'other'}
+/* CAH-specific eligibility is intentionally separate from generic outage categories. */
+function isCAHImpactEvent(e){if(!e)return false;if(e.floodGroup&&Array.isArray(e.members))return e.members.length>0&&e.members.every(isCAHImpactEvent);return ['D1','U1'].includes(String(e.type||'').trim().toUpperCase())}
 function annualEvents(unit,year){const start=Date.parse(year+'-01-01T00:00:00+07:00'),end=Date.parse((+year+1)+'-01-01T00:00:00+07:00');return chnEvents.filter(e=>e.block===unit&&e.type!=='RS'&&Date.parse(e.start)<end&&Date.parse(e.end)>start).map(e=>({...e,clipStart:Math.max(start,Date.parse(e.start)),clipEnd:Math.min(end,Date.parse(e.end)),yearHours:(Math.min(end,Date.parse(e.end))-Math.max(start,Date.parse(e.start)))/3600000})).sort((a,b)=>a.clipStart-b.clipStart||a.unit.localeCompare(b.unit));}
 function annualPanel(title){const p=element('section',undefined,'panel annual-panel'),h=element('div',undefined,'heading');h.append(element('h2',title));p.append(h);return p}
 function annualNumber(hours){return f(hours==null?null:hours/24,2)+' วัน · '+f(hours,2)+' ชม.'}
@@ -28,7 +30,7 @@ function renderAnnualTable(host,ev,year){const panel=annualPanel('เหตุ�
 function unplannedMonthEvents(unit,year,month){
  const start=Date.parse(year+'-'+String(month+1).padStart(2,'0')+'-01T00:00:00+07:00');
  const end=month===11?Date.parse((+year+1)+'-01-01T00:00:00+07:00'):Date.parse(year+'-'+String(month+2).padStart(2,'0')+'-01T00:00:00+07:00');
- return groupFloodEvents(annualEvents(unit,year).filter(e=>eventKind(e)==='unplan'&&e.clipStart<end&&e.clipEnd>start).map(e=>({...e,clipStart:Math.max(start,e.clipStart),clipEnd:Math.min(end,e.clipEnd),monthHours:(Math.min(end,e.clipEnd)-Math.max(start,e.clipStart))/3600000})),year);
+ return groupFloodEvents(annualEvents(unit,year).filter(e=>isCAHImpactEvent(e)&&e.clipStart<end&&e.clipEnd>start).map(e=>({...e,clipStart:Math.max(start,e.clipStart),clipEnd:Math.min(end,e.clipEnd),monthHours:(Math.min(end,e.clipEnd)-Math.max(start,e.clipStart))/3600000})),year);
 }
 function attachUnplannedTooltip(rect,unit,year,month,name,hours){
  rect.setAttribute('tabindex','0');rect.setAttribute('role','button');rect.setAttribute('aria-label',name+' '+year+' Unplanned Outage '+annualNumber(hours)+' ดูเหตุการณ์');rect.style.cursor='help';
@@ -39,9 +41,9 @@ function attachUnplannedTooltip(rect,unit,year,month,name,hours){
   const tip=element('section',undefined,'unplanned-tooltip');tip.id='unplannedTooltip';tip.setAttribute('role','dialog');tip.setAttribute('aria-label','เหตุการณ์ Unplanned Outage '+name+' '+year);rect.setAttribute('aria-controls',tip.id);
   const head=element('div',undefined,'unplanned-tip-head'),close=element('button','×');close.setAttribute('aria-label','ปิดรายละเอียด Unplanned Outage');close.onclick=()=>tip.remove();head.append(element('strong','Unplanned Outage · '+name+' '+year),close);tip.append(head,element('p',unit+' · '+annualNumber(hours),'unplanned-tip-total'));
   const list=element('div',undefined,'unplanned-tip-list'),events=unplannedMonthEvents(unit,year,month);
-  if(!events.length)list.append(element('p','ยังไม่มีรายละเอียด Event ที่ตรงกับเดือนนี้ในข้อมูลต้นทาง'));
+  if(!events.length)list.append(element('p','ไม่พบเหตุการณ์ D1/U1 ที่ตรงกับเดือนนี้ในข้อมูลต้นทาง'));
   events.forEach(e=>{const item=element('article');item.append(element('strong',e.unit+' · '+e.type),element('p',e.description),element('small',chnTime(e.start)+' ถึง '+chnTime(e.end)),element('p','ช่วงในเดือนนี้ '+annualNumber(e.monthHours)));list.append(item)});
-  tip.append(list,element('p','U/P ด้านบนมาจากรายงาน AAH ส่วนชั่วโมงเหตุการณ์อาจซ้อนกันหรือเป็นการลดกำลัง จึงไม่รวมเทียบกันโดยตรง','unplanned-tip-note'));document.body.append(tip);
+  tip.append(list,element('p','U/P ด้านบนเป็นค่าจากรายงาน AAH · แสดงเฉพาะ D1/U1 (ปลดเครื่องออกจากระบบ) · Derate ไม่หัก AAH ในการวิเคราะห์นี้ · ชั่วโมงเหตุการณ์อาจซ้อนกัน จึงไม่รวมเป็น UOH ของบล็อกโดยตรง','unplanned-tip-note'));document.body.append(tip);
   const b=rect.getBoundingClientRect(),w=Math.min(470,window.innerWidth-24);tip.style.width=w+'px';tip.style.left=Math.max(12,Math.min(window.innerWidth-w-12,b.right+10))+'px';tip.style.top=Math.max(12,Math.min(window.innerHeight-Math.min(tip.offsetHeight,window.innerHeight-24)-12,b.top))+'px';
   tip.onmouseenter=()=>clearTimeout(timer);tip.onmouseleave=hide;tip.onkeydown=e=>{if(e.key==='Escape')tip.remove()};
  };
