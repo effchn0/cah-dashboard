@@ -82,7 +82,7 @@ function impactEventsForYear(r){
 function impactEventDetails(detail,rows,units){
  const ordered=[...rows].sort((a,b)=>+b.year-+a.year||units.indexOf(a.unit)-units.indexOf(b.unit)),groups=ordered.map(r=>({r,ev:impactEventsForYear(r)}));
  const wrap=element('div',undefined,'summary-table-wrap impact-rounded'),table=element('table',undefined,'summary-data-table impact-c1-events impact-all-years'),cols=element('colgroup');
- [5,7,8,7,7,7,8,7,7,20,7,7,10].forEach(w=>{const c=element('col');c.style.width=w+'%';cols.append(c)});table.append(cols);
+ [5,6,7,6,6,7,7,6,6,20,7,7,10].forEach(w=>{const c=element('col');c.style.width=w+'%';cols.append(c)});table.append(cols);
  const head=element('thead'),hr=element('tr');['ปี','หน่วยผลิต','ผล CAH','CAH','AAH','AAH/CAH','ขาด (ชม.)','POH','UOH','เหตุการณ์ / หน่วยย่อย','ชั่วโมง','% เทียบ CAH','ปัจจัย'].forEach(t=>hr.append(element('th',t)));head.append(hr);table.append(head);
  const body=element('tbody'),admin=window.cahImpactService?.isAdmin(),edits=[],suggestions=element('datalist');suggestions.id='impact-factor-options';['ยังไม่ยืนยัน','ภายใน','ภายนอก','ภายในและภายนอก'].forEach(v=>{const o=element('option');o.value=v;suggestions.append(o)});if(admin)detail.append(suggestions);
  const maxFor=k=>Math.max(0,...ordered.map(r=>k==='gap'?(impactYearState(r)==='no'?r.cah-r.aah:0):r[k]).filter(Number.isFinite)),maxH=Math.max(0,...groups.flatMap(g=>g.ev.map(e=>e.yearHours)).filter(Number.isFinite)),maxP=Math.max(0,...groups.flatMap(g=>g.r.cah>0?g.ev.map(e=>e.yearHours/g.r.cah*100):[]).filter(Number.isFinite));
