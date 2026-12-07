@@ -72,23 +72,51 @@ function summaryCAHOverview(host){
   const stats=element('div',undefined,'lifetime-stats');
   for(const [label,value] of [['CAH เฉลี่ย',avg('cah')],['AAH เฉลี่ย',avg('aah')],['POH เฉลี่ย',avg('po')],['UOH เฉลี่ย',avg('up')],['ขาดสะสม',totalGap]]){const cell=element('div');cell.append(element('small',label),element('b',fmt(value)),element('small','ชม.'));stats.append(cell)}card.append(stats);
   const plot=element('div',undefined,'lifetime-trend');plot.append(element('h3','CAH / AAH · แนวโน้มตั้งแต่เริ่มเดินเครื่อง'));
-  const w=Math.max(1000,years.length*50+64),h=320,left=54,right=16,top=22,bottom=250,step=(w-left-right)/Math.max(1,years.length),x=i=>left+step*(i+.5),topV=Math.max(9000,...recordsByYear.flatMap(r=>[r.cah,r.aah,(r.aah??0)+(r.po??0)+(r.up??0)]).filter(num)),y=v=>bottom-v/topV*(bottom-top);
-  const svg=svgEl('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':title+' CAH AAH POH UOH รายปี'});
-  [0,4000,8000].forEach(v=>svg.append(svgEl('line',{x1:left,x2:w-right,y1:y(v),y2:y(v),stroke:'#e4ebf2'}),svgEl('text',{x:left-5,y:y(v)+4,'text-anchor':'end','font-size':10,fill:'#64748b'},f(v,0))));
-  let line='',open=false;
+  const w=Math.max(1100,years.length*76+80),h=404,left=64,right=16,top=34,bottom=292,step=(w-left-right)/Math.max(1,years.length),x=i=>left+step*(i+.5),topV=Math.max(9000,...recordsByYear.flatMap(r=>[r.cah,r.aah,(r.aah??0)+(r.po??0)+(r.up??0)]).filter(num)),y=v=>bottom-v/topV*(bottom-top);
+  const svg=svgEl('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':title+' CAH AAH POH UOH รายปี พร้อมเปอร์เซ็นต์และประเภทงานซ่อม'});
+  [0,4000,8000].forEach(v=>svg.append(svgEl('line',{x1:left,x2:w-right,y1:y(v),y2:y(v),stroke:'#e4ebf2'}),svgEl('text',{x:left-6,y:y(v)+4,'text-anchor':'end','font-size':12,fill:'#64748b'},f(v,0))));
+  const txt=(xx,yy,label,color,size=12,weight=600)=>svgEl('text',{x:xx,y:yy,'text-anchor':'middle','font-size':size,'font-weight':weight,fill:color},label);
+  const scopeType=(u,yr,r)=>{
+   if(!r)return {label:'—',guess:false};
+   const scope=maintenanceFor(u,yr).map(j=>j.label).join(' ');
+   const mo=/\bMO\b|Major Overhaul|Major Inspection/i.test(scope),ci=/\bCI\b|Combustion Inspection/i.test(scope);
+   if(mo||ci)return {label:mo&&ci?'MO/CI':mo?'MO':'CI',guess:false};
+   if(!num(r.po)||r.po<=0)return {label:'—',guess:false};
+   return {label:r.po>720?'MO':'CI',guess:true};
+  };
+  let line='',open=false;const values=[],targets=[];
   recordsByYear.forEach((r,i)=>{
-   const xx=x(i),bw=step*.72;
-   if(r.valid){let off=0;for(const [k,c] of [['aah','#418bb4'],['po','#d3a34b'],['up','#ce6062']]){if(!num(r[k]))break;const rect=svgEl('rect',{x:xx-bw/2,y:y(off+r[k]),width:bw,height:Math.max(0,y(off)-y(off+r[k])),fill:c});rect.append(svgEl('title',{},r.year+' '+k.toUpperCase()+' '+f(r[k],2)+' ชม.'));svg.append(rect);off+=r[k]}
-   line+=(open?' L ':' M ')+xx+' '+y(r.cah);open=true}else open=false;
-   svg.append(svgEl('text',{x:xx,y:bottom+15,'text-anchor':'middle','font-size':10,fill:'#34516c'},r.year),svgEl('circle',{cx:xx,cy:bottom+29,r:4,fill:!r.final?'#9ca3af':gap(r)>0?'#ce6062':'#26836d'}));
+   const xx=x(i),bw=Math.min(step*.76,72);
+   if(r.valid){
+    let off=0;const small=[];
+    for(const [k,c] of [['aah','#418bb4'],['po','#d3a34b'],['up','#ce6062']]){
+     if(!num(r[k])||r[k]<0)continue;
+     const high=off+r[k],height=y(off)-y(high);
+     if(height>0){const rect=svgEl('rect',{x:xx-bw/2,y:y(high),width:bw,height,fill:c});rect.append(svgEl('title',{},r.year+' '+k.toUpperCase()+' '+f(r[k],2)+' ชม.'));svg.append(rect)}
+     if(height>=15){values.push(txt(xx,(y(high)+y(off))/2+4,fmt(r[k]),k==='po'?'#49320d':'#fff',12,700))}
+     else {small.push({k,c,v:r[k]})}
+     off=high;
+    }
+    small.forEach((v,j)=>{const t=txt(xx,Math.max(11,y(off)-16-j*13),fmt(v.v),v.k==='po'?'#896014':v.k==='up'?'#a32f3b':'#286c94',10,700);t.setAttribute('paint-order','stroke');t.setAttribute('stroke','#fff');t.setAttribute('stroke-width','3');t.append(svgEl('title',{},v.k.toUpperCase()+' '+f(v.v,2)+' ชม.'));values.push(t)});
+    line+=(open?' L ':' M ')+xx+' '+y(r.cah);open=true;
+    const t=txt(xx,y(r.cah)-6,fmt(r.cah),'#152b42',12,700);t.setAttribute('paint-order','stroke');t.setAttribute('stroke','#fff');t.setAttribute('stroke-width','3');targets.push(t);
+   }else open=false;
+   const status=!r.final?'partial':gap(r)>0?'no':'yes',color=status==='partial'?'#64748b':status==='no'?'#b13c45':'#23734d',bg=status==='partial'?'#e9edf3':status==='no'?'#fce1e2':'#dcf3e5';
+   const tag=svgEl('rect',{x:xx-Math.min(step*.43,34),y:bottom+9,width:Math.min(step*.86,68),height:24,rx:6,fill:bg,stroke:color,'stroke-width':.7});tag.append(svgEl('title',{},r.year+' · '+(status==='partial'?'ปีหรือข้อมูลไม่สมบูรณ์':status==='no'?'ไม่ครบ CAH':'ครบ CAH')));svg.append(tag,txt(xx,bottom+25,r.year,color,13,700));
+   const scopes=units.map((u,j)=>scopeType(u,r.year,r.rs[j]));
+   const scopeLabel=scopes.map(z=>z.label+(z.guess?'*':'')).join('/');
+   const scopeText=txt(xx,bottom+47,scopeLabel,'#34516c',12,700);
+   scopeText.append(svgEl('title',{},units.map((u,j)=>u+' '+scopes[j].label+(scopes[j].guess?' (ประมาณจาก POH)':'')).join(' · ')));svg.append(scopeText);
+   const ratio=r.valid&&r.cah>0?r.aah/r.cah*100:null,delta=ratio===null?null:ratio-100;
+   svg.append(txt(xx,bottom+68,ratio===null?'—':f(ratio,1)+'%',color,13,700));
+   const deltaLabel=delta===null?'—':Math.abs(delta)<.000001?'พอดี':(delta>0?'+':'−')+f(Math.abs(delta),1)+'%';
+   svg.append(txt(xx,bottom+86,deltaLabel,color,11,600));
   });
   if(line)svg.append(svgEl('path',{d:line,fill:'none',stroke:'#152b42','stroke-width':2,'stroke-dasharray':'4 2'}));
-  plot.append(svg,element('p','● AAH   ● POH   ● UOH   ┄ CAH  |  จุด: เขียว ครบ · แดง ไม่ครบ · เทา ไม่สมบูรณ์','lifetime-caption'));card.append(plot);
+  svg.append(...values,...targets);
+  const legend=element('div',undefined,'lifetime-legend');for(const [label,color] of [['■ AAH','#418bb4'],['■ POH','#a77920'],['■ UOH','#ce6062'],['┄ CAH','#152b42'],['ปีครบ','#23734d'],['ปีไม่ครบ','#b13c45'],['ปีไม่สมบูรณ์','#64748b']]){const item=element('span',label);item.style.color=color;legend.append(item)}
+  plot.append(svg,legend,element('p','ใต้ปี: Scope · AAH/CAH (%) · ส่วนเกิน/ขาดจากเป้า (%)   |   * ประมาณจาก POH: ≤ 30 วัน = CI, > 30 วัน = MO','lifetime-caption'));card.append(plot);
   const impact=element('div',undefined,'lifetime-impact');impact.append(element('strong','ปีที่ไม่ครบ CAH'),element('p',failed.length?failed.map(r=>r.year+' ('+fmt(gap(r))+')').join(' · '):'—'),element('small',worst?'ขาดสูงสุด '+worst.year+' · '+fmt(gap(worst))+' ชม.':'ไม่มีผลขาดในปีสมบูรณ์ที่มีข้อมูล'));card.append(impact);
-  const jobs=element('div',undefined,'lifetime-jobs');jobs.append(element('h3','Maintenance Scope'));
-  const timeline=element('div',undefined,'lifetime-timeline');
-  for(const yr of years){const labels=units.flatMap(u=>maintenanceFor(u,yr).map(j=>(paired?u.replace('CHN-','')+' ':'')+j.label));if(labels.length){const item=element('div');item.append(element('b',yr),element('span',labels.join(' · ')));timeline.append(item)}}
-  if(!timeline.children.length)timeline.append(element('span','ยังไม่มี Scope'));jobs.append(timeline);card.append(jobs);
   const latest=recordsByYear.at(-1);if(latest&&!latest.final)card.append(element('p','ล่าสุด '+latest.year+' · '+(latest.valid?'AAH '+fmt(latest.aah)+' / CAH '+fmt(latest.cah)+' ชม. (ผลสะสม)':'ข้อมูลไม่ครบหรือช่วงข้อมูลไม่ตรงกัน'),'lifetime-caption'));
   grid.append(card);
  }
@@ -188,5 +216,5 @@ cahImpactStyle.textContent=`
 document.head.append(cahImpactStyle);
 
 const lifetimeStyle=element('style');lifetimeStyle.textContent=`
-.lifetime-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.lifetime-tabs button{flex:0 1 auto;padding:10px 18px}.lifetime-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}.lifetime-card{min-width:0;background:#fff;border:1px solid #dce5ef;border-radius:15px;padding:clamp(12px,2vw,24px);box-shadow:0 5px 18px #203c5c0d}.lifetime-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:3px solid #e6b43f;padding-bottom:8px}.lifetime-title{font-weight:800;font-size:1.55rem;color:#173c5d}.lifetime-period{font-size:.9rem;color:#52677d}.lifetime-caption{font-size:.78rem;color:#64748b}.lifetime-hero{display:flex;align-items:center;gap:16px;margin:12px 0}.lifetime-ring{width:95px;height:95px;border-radius:50%;background:conic-gradient(#26836d var(--achievement),#e8edf2 0);display:grid;place-items:center;flex:none}.lifetime-ring strong{display:grid;place-items:center;background:white;border-radius:50%;width:75px;height:75px;font-size:1.5rem;color:#173c5d}.lifetime-hero h3{margin:2px 0;font-size:1.6rem}.lifetime-hero .tag{margin-right:5px}.lifetime-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.lifetime-stats>div{text-align:center;background:#edf4fa;border-radius:8px;padding:6px 2px;overflow-wrap:anywhere}.lifetime-stats>div:last-child{background:#fff0ef;color:#a13e40}.lifetime-stats small,.lifetime-stats b{display:block}.lifetime-stats b{font-size:clamp(.85rem,1.25vw,1.3rem)}.lifetime-stats small{font-size:.75rem}.lifetime-trend h3,.lifetime-jobs h3{font-size:1rem;margin:12px 0 2px}.lifetime-trend svg{width:100%;height:auto;display:block;min-width:0}.lifetime-impact{background:#fff5ed;border-radius:8px;padding:8px;margin:10px 0;font-size:.85rem}.lifetime-impact p{margin:3px 0}.lifetime-timeline{display:flex;flex-wrap:wrap;gap:5px}.lifetime-timeline>div{display:flex;gap:5px;align-items:baseline;padding:4px 6px;border:1px solid #dbe5ef;border-radius:6px;font-size:.75rem}.lifetime-timeline b{color:#315f87}.lifetime-timeline span{overflow-wrap:anywhere}@media(max-width:1000px){.lifetime-grid{grid-template-columns:1fr}}@media(max-width:480px){.lifetime-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.lifetime-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.lifetime-tabs button{flex:0 1 auto;padding:10px 18px}.lifetime-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}.lifetime-card{min-width:0;background:#fff;border:1px solid #dce5ef;border-radius:15px;padding:clamp(12px,2vw,24px);box-shadow:0 5px 18px #203c5c0d}.lifetime-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:3px solid #e6b43f;padding-bottom:8px}.lifetime-title{font-weight:800;font-size:1.55rem;color:#173c5d}.lifetime-period{font-size:.9rem;color:#52677d}.lifetime-caption{font-size:.78rem;color:#64748b}.lifetime-hero{display:flex;align-items:center;gap:16px;margin:12px 0}.lifetime-ring{width:95px;height:95px;border-radius:50%;background:conic-gradient(#26836d var(--achievement),#e8edf2 0);display:grid;place-items:center;flex:none}.lifetime-ring strong{display:grid;place-items:center;background:white;border-radius:50%;width:75px;height:75px;font-size:1.5rem;color:#173c5d}.lifetime-hero h3{margin:2px 0;font-size:1.6rem}.lifetime-hero .tag{margin-right:5px}.lifetime-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.lifetime-stats>div{text-align:center;background:#edf4fa;border-radius:8px;padding:6px 2px;overflow-wrap:anywhere}.lifetime-stats>div:last-child{background:#fff0ef;color:#a13e40}.lifetime-stats small,.lifetime-stats b{display:block}.lifetime-stats b{font-size:clamp(.85rem,1.25vw,1.3rem)}.lifetime-stats small{font-size:.75rem}.lifetime-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.84rem;font-weight:600;justify-content:center}.lifetime-trend h3{font-size:1rem;margin:12px 0 2px}.lifetime-trend svg{width:100%;height:auto;display:block;min-width:0}.lifetime-impact{background:#fff5ed;border-radius:8px;padding:8px;margin:10px 0;font-size:.85rem}.lifetime-impact p{margin:3px 0}.lifetime-timeline{display:flex;flex-wrap:wrap;gap:5px}.lifetime-timeline>div{display:flex;gap:5px;align-items:baseline;padding:4px 6px;border:1px solid #dbe5ef;border-radius:6px;font-size:.75rem}.lifetime-timeline b{color:#315f87}.lifetime-timeline span{overflow-wrap:anywhere}@media(max-width:1000px){.lifetime-grid{grid-template-columns:1fr}}@media(max-width:480px){.lifetime-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 `;document.head.append(lifetimeStyle);
