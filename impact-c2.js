@@ -62,7 +62,7 @@ function renderCAHImpactC2(host){
  for(const [i,u] of units.entries()){if(i){const gap=element('th','');gap.rowSpan=2;gap.className='impact-unit-gap';top.append(gap)}const th=element('th',u.replace('CHN-',''),'impact-unit-heading');th.colSpan=headers.length;top.append(th)}
  table.querySelector('thead').prepend(top)};
  const gapCell=()=>element('td','','impact-unit-gap');
- card('CAH เทียบ AAH · CHN-C2').append(impactC2Chart(rows));
+ availabilityBars(host,units,years,rows,impactC2Chart(rows));
  const annual=card('CHN-C2 · ผล CAH รายปี'),headers=['Scope งาน','CAH (ชม.)','AAH (ชม.)','P/O (ชม.)','U/P (ชม.)','ขาด CAH (ชม.)','ผล'];
  const values=r=>r?[maintenanceFor(r.unit,r.year).map(j=>j.label).join(' · ')||'ยังไม่ระบุ',r.cah,r.aah,r.po,r.up,r.valid?Math.max(0,r.cah-r.aah):null,!r.final?'ระหว่างปี / ไม่ครบปี':!r.valid?'ไม่มีค่าเปรียบเทียบ':r.aah>=r.cah?'ครบ CAH':'ไม่ครบ CAH']:Array(7).fill(null);
  const data=years.map(y=>[y,...values(lookup(y,units[0])),'',...values(lookup(y,units[1]))]);
@@ -73,7 +73,7 @@ function renderCAHImpactC2(host){
  setCols(at,[5,10,5.5,5.5,5,5,5.5,10,1,10,5.5,5.5,5,5,5.5,10]);annual.append(aw);
  const complete=rows.filter(r=>r.final&&r.valid),failed=complete.filter(r=>r.aah<r.cah);
  annual.append(element('p',units.map(u=>{const a=complete.filter(r=>r.unit===u),b=failed.filter(r=>r.unit===u);return u.replace('CHN-','')+' · ปีสมบูรณ์ '+a.length+' · ครบ '+(a.length-b.length)+' · ไม่ครบ '+b.length}).join(' | '),'note'));
- availabilityBars(host,units,years,rows);
+
  const detail=card('เหตุการณ์ในปีที่ไม่ครบ CAH'),wrap=element('div',undefined,'summary-table-wrap'),table=element('table',undefined,'summary-data-table impact-c1-events impact-c2-paired');
  const eh=['หน่วย','ขาด (ชม.)','เหตุการณ์ที่กระทบสูงสุด','ชั่วโมง','% เทียบ CAH¹','ปัจจัย'],head=element('thead'),hr=element('tr');[...eh,...eh].forEach(t=>hr.append(element('th',t)));head.append(hr);table.append(head);unitHeader(table,eh);
  setCols(table,[5,5,6,16,6,6,11,1,5,6,16,6,6,11]);const body=element('tbody');table.append(body);wrap.append(table);detail.append(wrap);
