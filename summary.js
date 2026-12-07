@@ -105,9 +105,12 @@ function summaryCAHOverview(host){
    const status=!r.final?'partial':gap(r)>0?'no':'yes',color=status==='partial'?'#64748b':status==='no'?'#b13c45':'#23734d',bg=status==='partial'?'#e9edf3':status==='no'?'#fce1e2':'#dcf3e5';
    const tag=svgEl('rect',{x:xx-Math.min(step*.43,34),y:bottom+9,width:Math.min(step*.86,68),height:24,rx:6,fill:bg,stroke:color,'stroke-width':.7});tag.append(svgEl('title',{},r.year+' · '+(status==='partial'?'ปีหรือข้อมูลไม่สมบูรณ์':status==='no'?'ไม่ครบ CAH':'ครบ CAH')));svg.append(tag,txt(xx,bottom+25,r.year,color,13,700));
    const scopes=units.map((u,j)=>scopeType(u,r.year,r.rs[j]));
-   const scopeLabel=scopes.map(z=>z.label+(z.guess?'*':'')).join('/');
-   const scopeText=txt(xx,bottom+47,scopeLabel,'#34516c',12,700);
-   scopeText.append(svgEl('title',{},units.map((u,j)=>u+' '+scopes[j].label+(scopes[j].guess?' (ประมาณจาก POH: >400 ชม. = MO)':'')).join(' · ')));svg.append(scopeText);
+   const parts=scopes.flatMap((z,j)=>z.label.split('/').map((label,k)=>({label:label+(z.guess&&k===0?'*':''),mo:label==='MO',unit:units[j],guess:z.guess})));
+   const widths=parts.map(z=>Math.max(12,z.label.length*7+ (z.mo?8:2))),total=widths.reduce((n,v)=>n+v,0)+Math.max(0,parts.length-1)*5,scale=Math.min(1,(step-5)/Math.max(1,total));
+   const scopeGroup=svgEl('g',{transform:'translate('+xx+' '+(bottom+43)+') scale('+scale+')'});
+   scopeGroup.append(svgEl('title',{},units.map((u,j)=>u+' '+scopes[j].label+(scopes[j].guess?' (ประมาณจาก POH: >400 ชม. = MO)':'')).join(' · ')));
+   let cursor=-total/2;
+   parts.forEach((z,j)=>{const width=widths[j],center=cursor+width/2;if(z.mo)scopeGroup.append(svgEl('rect',{x:cursor,y:-10,width,height:18,rx:5,fill:'#7c3aed'}));scopeGroup.append(txt(center,4,z.label,z.mo?'#fff':'#34516c',12,700));cursor+=width;if(j<parts.length-1){scopeGroup.append(txt(cursor+2.5,4,'/','#64748b',10,500));cursor+=5}});svg.append(scopeGroup);
    const ratio=r.valid&&r.cah>0?r.aah/r.cah*100:null,delta=ratio===null?null:ratio-100;
    svg.append(txt(xx,bottom+68,ratio===null?'—':f(ratio,1)+'%',color,13,700));
    const deltaLabel=delta===null?'—':Math.abs(delta)<.000001?'พอดี':(delta>0?'+':'−')+f(Math.abs(delta),1)+'%';
