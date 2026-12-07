@@ -33,11 +33,11 @@ function annualOutagePlan(r){
  const explicit=Number.isFinite(r.contractPo),po=partial?null:explicit?r.contractPo:matches&&Number.isFinite(plan.po)?plan.po:null;
  return {ph,uh,po,uo:uh!==null&&po!==null?uh-po:null,status:explicit?'DOCUMENT':matches?plan.status||'DOCUMENT':'MISSING',basis:explicit?'POH ตามสัญญาที่ระบุ':matches?plan.basis||'Table I ตาม CAH DB':'ยังไม่มี POH แผนที่ตรงกับ Unit / ปี / CAH',source:matches?plan.source_id:null};
 }
-function availabilityBars(host,units,years,sourceRows=records){
+function availabilityBars(host,units,years,sourceRows=records,impactChart=null){
  const panel=annualPanel('AAH / PO / UO จริง และเป้าหมาย CAH รายปี'),ordered=[...new Set(years.map(String))].sort((a,b)=>+a-+b);
  const rows=sourceRows.filter(r=>units.includes(r.unit)&&ordered.includes(String(r.year))),bounds=annualChartScale(rows,annualAxisCut);
  const controls=element('div',undefined,'availability-controls'),toggle=element('label',undefined,'availability-all'),box=element('input');box.type='checkbox';box.checked=annualAxisCut;box.setAttribute('aria-label','ตัดแกน Y เพื่อขยายช่วงบน');box.onchange=()=>{annualAxisCut=box.checked;render()};
- toggle.append(box,document.createTextNode('ตัดแกน Y เพื่อขยายช่วงบน'));controls.append(toggle,element('span',bounds.min?'แกน Y เริ่มที่ '+f(bounds.min,0)+' ชั่วโมง · ตัดช่วง 0–'+f(bounds.min,0)+' ชั่วโมง':'แสดงแกน Y เต็ม เริ่มที่ 0 ชั่วโมง','axis-range'));panel.append(controls);
+ toggle.append(box,document.createTextNode('ตัดแกน Y เพื่อขยายช่วงบน'));controls.append(toggle,element('span',bounds.min?'แกน Y เริ่มที่ '+f(bounds.min,0)+' ชั่วโมง · ตัดช่วง 0–'+f(bounds.min,0)+' ชั่วโมง':'แสดงแกน Y เต็ม เริ่มที่ 0 ชั่วโมง','axis-range'));if(!impactChart)panel.append(controls);
  const left=112,right=14,bottom=330,plotHeight=260,chartWidth=Math.max(360,(host.clientWidth||1200)-26),yearWidth=(chartWidth-left-right)/Math.max(1,ordered.length),slot=yearWidth/units.length;
  const svg=svgEl('svg',{viewBox:'0 0 '+chartWidth+' 345',width:chartWidth,height:345,class:'continuous-years-chart',role:'img','aria-label':'แกน X ปี แกน Y ชั่วโมง · กราฟแท่งสะสม AAH PO UO และเป้าหมาย CAH'});
  const yHour=h=>bottom-(h-bounds.min)/(bounds.max-bounds.min)*plotHeight;
@@ -63,7 +63,7 @@ function availabilityBars(host,units,years,sourceRows=records){
   });
 
  });
- const frame=element('div',undefined,'continuous-years-scroll');frame.append(svg);
+ const frame=element('div',undefined,'continuous-years-scroll');if(!impactChart)frame.append(svg);
  const table=element('table',undefined,'annual-aligned-table');table.setAttribute('aria-label','รายละเอียดชั่วโมงและสถานะ CAH ตรงกับแท่งกราฟแต่ละปี');
  const colgroup=element('colgroup');[left,...columns.map(()=>slot),right].forEach(width=>{const col=element('col');col.style.width=(width/chartWidth*100)+'%';colgroup.append(col)});table.append(colgroup);
  const head=element('thead'),hr=element('tr'),corner=element('th','ชั่วโมง');corner.setAttribute('scope','col');if(units.length>1)corner.setAttribute('rowspan','2');hr.append(corner);
@@ -91,7 +91,7 @@ function availabilityBars(host,units,years,sourceRows=records){
   });tr.append(element('td',''));body.append(tr);
  });table.append(body);frame.append(table);
  const legend=element('div',undefined,'legend');[['AAH','#418bb4'],['Planned Outage','#d3a34b'],['Unplanned Outage','#ce6062'],['CAH (เส้นประ)','#152b42']].forEach(([name,color])=>{const item=element('span','● '+name);item.style.color=color;legend.append(item)});
- panel.append(frame,legend,element('p','Heat map เทียบค่าในแถวเดียวกัน: สีเข้ม = ค่าสูง · ขาด CAH = max(CAH − AAH, 0) ปีไม่ครบเป็นยอดสะสม · PH = วันในปี × 24 · UH แผนรวม = PH − CAH · UOH แผน = UH แผนรวม − POH แผน · ¹ ตารางแยกค่าเอกสารกับค่าคำนวณเทียบฐานไว้อย่างชัดเจน · PH และ CAH ระบุ UH รวม การแยก POH/UOH ใช้ตารางอ้างอิงเพิ่มเติม (ฐาน UOH 184 หรือ 187 ชม.ตามรูปแบบ) · ค่าเทียบฐานไม่ใช่ข้อสรุป Settlement · ปี COD ไม่เทียบแผนปีเต็ม · แผนซ่อมปฏิบัติงาน 9 วันแยกจาก POH ตามตารางสัญญา · ชั่วโมงเกิน = max(จริง − แผน, 0) · Scope งานจาก EGATIF / Event · เส้นประ = CAH','note'));host.append(panel);
+ if(impactChart){panel.append(impactChart,frame);host.append(panel);return}panel.append(frame,legend,element('p','Heat map เทียบค่าในแถวเดียวกัน: สีเข้ม = ค่าสูง · ขาด CAH = max(CAH − AAH, 0) ปีไม่ครบเป็นยอดสะสม · PH = วันในปี × 24 · UH แผนรวม = PH − CAH · UOH แผน = UH แผนรวม − POH แผน · ¹ ตารางแยกค่าเอกสารกับค่าคำนวณเทียบฐานไว้อย่างชัดเจน · PH และ CAH ระบุ UH รวม การแยก POH/UOH ใช้ตารางอ้างอิงเพิ่มเติม (ฐาน UOH 184 หรือ 187 ชม.ตามรูปแบบ) · ค่าเทียบฐานไม่ใช่ข้อสรุป Settlement · ปี COD ไม่เทียบแผนปีเต็ม · แผนซ่อมปฏิบัติงาน 9 วันแยกจาก POH ตามตารางสัญญา · ชั่วโมงเกิน = max(จริง − แผน, 0) · Scope งานจาก EGATIF / Event · เส้นประ = CAH','note'));host.append(panel);
 }
 const annualBeforeMaintenance=renderCHNAnnual;
 renderCHNAnnual=function(host,rows){annualBeforeMaintenance(host,rows);const r=rows.find(r=>r.year===chnYear)||rows.at(-1);if(r)maintenanceLine(host,eventUnit,r.year)};
