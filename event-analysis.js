@@ -14,10 +14,10 @@ function eventAnalysisRows(units){
  return result.sort((a,b)=>+b.year-+a.year||units.indexOf(a.unit)-units.indexOf(b.unit));
 }
 function eventAnalysisForYear(r,filter=eventAnalysisFilter,merge=combineFlood){
- const raw=annualEvents(r.unit,r.year).filter(e=>filter==='impact'?isCAHImpactEvent(e):filter==='other'?!isCAHImpactEvent(e):true).map(e=>({...e,members:[e]}));
+ const raw=annualEvents(r.unit,r.year).filter(e=>filter==='impact'?isCAHImpactEvent(e):filter==='other'?!isCAHImpactEvent(e):true).map(e=>({...e,members:e.members||[e]}));
  const rank=(a,b)=>Number(isCAHImpactEvent(b))-Number(isCAHImpactEvent(a))||b.yearHours-a.yearHours||a.clipStart-b.clipStart;
  if(!merge)return raw.sort(rank);
- const flood=raw.filter(e=>/น้ำท่วม|flood/i.test(e.description||'')),groups=new Map();
+ const flood=raw.filter(e=>!preserveC1Event(e)&&/น้ำท่วม|flood/i.test(e.description||'')),groups=new Map();
  for(const e of flood){const key=isCAHImpactEvent(e)?'impact':eventKind(e);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(e)}
  const merged=[];
  for(const events of groups.values()){
@@ -32,11 +32,11 @@ function renderEventAnalysis(){
  document.querySelector('#unplannedTooltip')?.remove();
  const host=$('chnPanel');host.replaceChildren();host.hidden=false;$('standardAnalysis').hidden=true;$('eventPanel').hidden=true;$('unitTabs').hidden=true;document.querySelector('.filters').hidden=true;comparisonTabs.hidden=true;
  const units=eventAnalysisUnit==='CHN-C2'?['CHN-C21','CHN-C22']:[eventAnalysisUnit],rows=eventAnalysisRows(units),years=[...new Set(rows.map(r=>String(r.year)))].sort((a,b)=>+a-+b);
- $('title').textContent='Event Analysis · '+(eventAnalysisUnit==='CHN-C2'?'CHN-C2 (C21+C22)':eventAnalysisUnit);$('intro').textContent='เหตุการณ์รายปี · ทุกประเภทตามข้อมูล Analysis · D1/U1 แยก CAH Impact';
+ $('title').textContent='Event Analysis · '+(eventAnalysisUnit==='CHN-C2'?'CHN-C2 (C21+C22)':eventAnalysisUnit);$('intro').textContent='เหตุการณ์รายปี · ทุกประเภทตาม Annual Report · D1/U1 ตามเกณฑ์ CAH Impact';
  if(eventAnalysisYear!=='all'&&!years.includes(eventAnalysisYear))eventAnalysisYear='all';
  const anchor=element('div',undefined,'impact-top-anchor'),toolbar=element('div',undefined,'impact-toolbar event-analysis-toolbar'),first=element('div',undefined,'event-analysis-row'),tabs=element('div',undefined,'unit-tabs impact-unit-selector'),filters=element('div',undefined,'unit-tabs event-analysis-filters');
  for(const u of ['CHN-C1','CHN-C21','CHN-C22','CHN-C2']){const b=element('button',u==='CHN-C2'?'CHN-C2 (C21+C22)':u,eventAnalysisUnit===u?'active':'');b.type='button';b.setAttribute('aria-pressed',String(eventAnalysisUnit===u));b.onclick=()=>{eventAnalysisUnit=u;renderEventAnalysis()};tabs.append(b)}
- for(const [k,l] of [['all','ทุกเหตุการณ์'],['impact','D1 / U1'],['other','ประเภทอื่น']]){const b=element('button',l,eventAnalysisFilter===k?'active':'');b.type='button';b.setAttribute('aria-pressed',String(eventAnalysisFilter===k));b.onclick=()=>{eventAnalysisFilter=k;renderEventAnalysis()};filters.append(b)}
+ for(const [k,l] of [['all','ทุกเหตุการณ์'],['impact','CAH Impact'],['other','ประเภทอื่น']]){const b=element('button',l,eventAnalysisFilter===k?'active':'');b.type='button';b.setAttribute('aria-pressed',String(eventAnalysisFilter===k));b.onclick=()=>{eventAnalysisFilter=k;renderEventAnalysis()};filters.append(b)}
  const flood=element('label',undefined,'flood-toggle'),check=element('input');check.type='checkbox';check.checked=combineFlood;check.onchange=()=>{combineFlood=check.checked;renderEventAnalysis()};flood.append(check,document.createTextNode('รวมเหตุการณ์น้ำท่วม'));first.append(tabs,filters,flood);
  const second=element('div',undefined,'event-analysis-row'),yearButtons=element('div',undefined,'unit-tabs event-analysis-years');for(const y of [...years,'all']){const b=element('button',y==='all'?'ทุกปี':y,eventAnalysisYear===y?'active':'');b.type='button';b.setAttribute('aria-pressed',String(eventAnalysisYear===y));b.onclick=()=>{eventAnalysisYear=y;renderEventAnalysis()};yearButtons.append(b)}second.append(element('strong','ปี'),yearButtons);toolbar.append(first,second);host.append(anchor,toolbar);
  const selected=rows.filter(r=>eventAnalysisYear==='all'||String(r.year)===eventAnalysisYear),box=analysisCard(host,'เหตุการณ์รายปี · '+(eventAnalysisYear==='all'?'ทุกปี':eventAnalysisYear));impactEventDetails(box.body,selected,units,{allEvents:true,source:r=>eventAnalysisForYear(r)});
