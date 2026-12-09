@@ -25,7 +25,7 @@ function analysisMonthModels(units,year){
    const overlap=list=>unionEventIntervals(list.map(e=>({...e,clipStart:Math.max(from,e.clipStart),clipEnd:Math.min(to,e.clipEnd)}))).reduce((n,[a,b])=>n+(b-a)/86400000,0);
    const periodPending=+year>CURRENT||(+year===CURRENT&&i>=currentMonth);
    if(known){running+=actual.aah;reported++}
-   return {name,i,unit,year,ph,known,periodPending,...reportMonthlyBalance(row,i,actual),aah:known?actual.aah:null,po:known?actual.po:null,up:known?actual.up:null,cumulative:known?running:null,reported,events,ci:overlap(ci),mo:overlap(mo),scope:mo.length&&ci.length?'MO/CI':mo.length?'MO':ci.length?'CI':'—'};
+   return {name,i,unit,year,ph,known,periodPending,...reportMonthlyBalance(row,i,actual),aah:known?actual.aah:null,po:known?actual.po:null,up:known?actual.up:null,cumulative:known?running:null,reportedMonths:reported,events,ci:overlap(ci),mo:overlap(mo),scope:mo.length&&ci.length?'MO/CI':mo.length?'MO':ci.length?'CI':'—'};
   });return {unit,row,months};
  });
 }
