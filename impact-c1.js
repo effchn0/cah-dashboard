@@ -21,7 +21,7 @@ function impactC1Chart(rows,unit='CHN-C1'){
  controls.append(check,document.createTextNode(' ตัดแกน Y เพื่อขยายช่วงบน'));host.append(controls);
  const plot=element('div',undefined,'impact-c1-chart-scroll');plot.style.overflow='hidden';plot.style.width='100%';plot.style.minWidth='0';host.append(plot);
  const legend=element('div',undefined,'legend');
- [['■ AAH','#418bb4'],['■ POH','#d3a34b'],['■ UOH','#ce6062'],['▧ ขาด CAH','#8f183a'],['━━ PH','#64748b'],['┄ CAH','#152b42']].forEach(([name,color])=>{const item=element('span',name);item.style.color=color;legend.append(item)});
+ [['■ AAH','#418bb4'],['■ POH','#d3a34b'],['■ UOH','#ce6062'],...PH_BALANCE_LEGEND,['▧ ขาด CAH','#8f183a'],['━━ PH','#64748b'],['┄ CAH','#152b42']].forEach(([name,color])=>{const item=element('span',name);item.style.color=color;legend.append(item)});
  host.insertBefore(legend,plot);
  const draw=()=>{
   plot.replaceChildren();
@@ -42,12 +42,12 @@ function impactC1Chart(rows,unit='CHN-C1'){
    const x=cx(i);let offset=0;
    const actual=[['AAH',r.aah,'#418bb4'],['POH',r.po,'#d3a34b'],['UOH',r.up,'#ce6062']];
    if(actual.every(([,v])=>numeric(v)&&v>=0)){
-    for(const [label,v,color] of actual){
+    for(const [label,v,color] of [...actual,...reportBalanceSegments(r)]){
      const low=Math.max(base,offset),high=Math.min(top,offset+v);offset+=v;
      if(high<=low)continue;
      const rect=svgEl('rect',{x:x-bw/2,y:y(high),width:bw,height:y(low)-y(high),fill:color,'data-series':label});
      rect.append(svgEl('title',{},r.year+' · '+label+' '+f(v,2)+' ชม.'));svg.append(rect);
-     if(y(low)-y(high)>=22){const val=textAt(x,y(high)+(y(low)-y(high))/2+4,f(v,0),label==='POH'?'#49320d':'#fff',11,700);val.setAttribute('pointer-events','none');svg.append(val)}
+     if(y(low)-y(high)>=22){const val=textAt(x,y(high)+(y(low)-y(high))/2+4,f(v,0),label==='POH'?'#49320d':['Remaining PH','นอกช่วงรายงาน (COD)'].includes(label)?'#34465a':'#fff',11,700);val.setAttribute('pointer-events','none');svg.append(val)}
     }
    }else svg.append(textAt(x,bottom-16,'ข้อมูลไม่ครบ','#64748b',11));
    const valid=r.valid&&numeric(r.cah)&&numeric(r.aah),gap=valid?Math.max(0,r.cah-r.aah):null;
