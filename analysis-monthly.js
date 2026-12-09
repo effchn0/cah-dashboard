@@ -25,7 +25,7 @@ function analysisMonthModels(units,year){
    const overlap=list=>unionEventIntervals(list.map(e=>({...e,clipStart:Math.max(from,e.clipStart),clipEnd:Math.min(to,e.clipEnd)}))).reduce((n,[a,b])=>n+(b-a)/86400000,0);
    const periodPending=+year>CURRENT||(+year===CURRENT&&i>=currentMonth);
    if(known){running+=actual.aah;reported++}
-   return {name,i,unit,year,ph,known,periodPending,aah:known?actual.aah:null,po:known?actual.po:null,up:known?actual.up:null,cumulative:known?running:null,reported,events,ci:overlap(ci),mo:overlap(mo),scope:mo.length&&ci.length?'MO/CI':mo.length?'MO':ci.length?'CI':'—'};
+   return {name,i,unit,year,ph,known,periodPending,...reportMonthlyBalance(row,i,actual),aah:known?actual.aah:null,po:known?actual.po:null,up:known?actual.up:null,cumulative:known?running:null,reported,events,ci:overlap(ci),mo:overlap(mo),scope:mo.length&&ci.length?'MO/CI':mo.length?'MO':ci.length?'CI':'—'};
   });return {unit,row,months};
  });
 }
@@ -34,8 +34,8 @@ function analysisMetric(label,value,cls=''){const metric=element('div',undefined
 function analysisSummary(host,models,year){
  const box=analysisCard(host,'สรุปผล CAH · '+year),grid=element('div',undefined,'analysis-summary-grid');
  for(const model of models){const r=model.row,st=impactYearState(r),card=element('div',undefined,'analysis-summary-unit '+st),header=element('div',undefined,'analysis-summary-head');header.append(element('strong',model.unit),element('span',impactYearLabel(r),'tag '+(st==='yes'?'yes':st==='no'?'no':'partial')));card.append(header);
- const metrics=element('div',undefined,'analysis-summary-metrics'),ratio=r?.valid&&r.cah>0&&analysisNum(r.aah)?r.aah/r.cah*100:null;
- for(const [l,v,suffix] of [['CAH เป้าหมาย (ชม.)',r?.cah,''],['AAH (ชม.)',r?.aah,''],['AAH/CAH',ratio,'%'],['POH (ชม.)',r?.po,''],['UOH (ชม.)',r?.up,''],[r?.final?'ขาด CAH (ชม.)':'เหลือถึงเป้า (ชม.)',r?.valid?Math.max(0,r.cah-r.aah):null,'']])metrics.append(analysisMetric(l,analysisNum(v)?f(v,2)+suffix:'—'));
+ const balance=reportHourBalance(r),metrics=element('div',undefined,'analysis-summary-metrics'),ratio=r?.valid&&r.cah>0&&analysisNum(r.aah)?r.aah/r.cah*100:null;
+ for(const [l,v,suffix] of [['CAH เป้าหมาย (ชม.)',r?.cah,''],['AAH (ชม.)',r?.aah,''],['AAH/CAH',ratio,'%'],['POH (ชม.)',r?.po,''],['UOH (ชม.)',r?.up,''],['Unaccounted (ชม.)',balance.unaccounted,''],['Remaining PH (ชม.)',balance.remaining,''],['นอกช่วง COD (ชม.)',balance.outside,''],['เกิน PH (ชม.)',balance.over,''],[r?.final?'ขาด CAH (ชม.)':'เหลือถึงเป้า (ชม.)',r?.valid?Math.max(0,r.cah-r.aah):null,'']])metrics.append(analysisMetric(l,analysisNum(v)?f(v,2)+suffix:'—'));
  card.append(metrics,element('small',model.months.filter(m=>m.known).length+'/12 เดือนมีข้อมูล AAH/PO/UO · '+(!r?'ไม่มีรายงาน CAH รายปี':r.final?'ปีสมบูรณ์':'ยอดตามรายงาน ยังไม่ตัดสินผลสิ้นปี'),'analysis-coverage'));
  if(+year===CURRENT){const m=pgForecast(r),forecast=element('div',undefined,'analysis-forecast '+(m.forecast==='yes'?'yes':m.forecast==='no'?'no':'partial')),heading=element('div',undefined,'analysis-summary-head');heading.append(element('strong','CAH Forecast'),element('span',pgForecastLabel(m),'tag '+(m.forecast==='yes'?'yes':m.forecast==='no'?'no':'partial')));forecast.append(heading);
  const cells=element('div',undefined,'analysis-summary-metrics'),metric=(l,v,suffix='')=>analysisMetric(l,Number.isFinite(v)?f(v,2)+suffix:'—');const date=analysisMetric(m.reachNext?'วันที่เทียบถึงเป้าปีเดิม (ข้ามปี)':'วันที่คาดถึง CAH',pgReachLabel(m));date.classList.add('analysis-reach-date');cells.append(date,metric('PH เหลือ (ชม.)',m.remaining),metric('AAH ต้องเพิ่ม (ชม.)',m.needed),metric('AAH สูงสุด (ชม.)',m.maxAah),metric('UOH Margin (ชม.)',m.margin),metric('Margin (% PH เหลือ)',m.marginPct,'%'),metric('ขาดขั้นต่ำ (ชม.)',m.shortfall));forecast.append(cells,element('small','งวดล่าสุด: '+(m.asOf||'—')+(m.coverageNote?' · '+m.coverageNote:''),'analysis-coverage'));card.append(forecast)}
@@ -44,7 +44,7 @@ function analysisSummary(host,models,year){
 }
 function analysisMonthlyChart(host,models,year){
  const box=analysisCard(host,'AAH / PO / UO จริง รายเดือน · '+year),controls=element('div',undefined,'analysis-chart-controls'),legend=element('div',undefined,'legend');
- [['■ AAH','#418bb4'],['■ POH','#d3a34b'],['■ UOH','#ce6062'],['━━ PH','#64748b']].forEach(([l,c])=>{const x=element('span',l);x.style.color=c;legend.append(x)});
+ [['■ AAH','#418bb4'],['■ POH','#d3a34b'],['■ UOH','#ce6062'],...PH_BALANCE_LEGEND,['━━ PH','#64748b']].forEach(([l,c])=>{const x=element('span',l);x.style.color=c;legend.append(x)});
  const label=element('label',undefined,'availability-all'),check=element('input');check.type='checkbox';check.checked=analysisAxisCut;check.onchange=()=>{analysisAxisCut=check.checked;draw()};label.append(check,document.createTextNode(' ตัดแกน Y'));controls.append(legend,label);box.body.append(controls);
  const frame=element('div',undefined,'analysis-aligned-frame'),inner=element('div',undefined,'analysis-aligned-inner');frame.append(inner);box.body.append(frame);
  const cols=analysisMonths.flatMap((_,i)=>models.map(model=>model.months[i])),n=models.length,left=110,right=16,width=Math.max(1100,cols.length*65+left+right),slot=(width-left-right)/cols.length,top=30,bottom=300,height=375,cx=i=>left+(i+.5)*slot;
@@ -58,10 +58,10 @@ function analysisMonthlyChart(host,models,year){
   let phPath='';const labels=[];
   cols.forEach((m,i)=>{const x=cx(i),bw=Math.min(58,slot*.76),tagW=Math.min(60,slot*.88);
    if(i%n===0&&i>0)svg.append(svgEl('line',{x1:x-slot/2,x2:x-slot/2,y1:top,y2:bottom+68,stroke:'#e3e9f0','stroke-dasharray':'2 3'}));
-   if(m.known){let off=0;const tiny=[];
-    for(const [key,color] of [['aah','#418bb4'],['po','#d3a34b'],['up','#ce6062']]){const v=m[key],next=off+v,h=y(off)-y(next);
+   if(m.known||[m.remaining,m.outside].some(v=>Number.isFinite(v)&&v>0)){let off=0;const tiny=[];
+    for(const [key,color] of [['aah','#418bb4'],['po','#d3a34b'],['up','#ce6062'],...['unaccounted','remaining','outside'].map(k=>[k,PH_BALANCE_COLORS[k]])]){const v=m[key];if(!Number.isFinite(v)||v<=0)continue;const next=off+v,h=y(off)-y(next);
      if(h>0){const rect=svgEl('rect',{x:x-bw/2,y:y(next),width:bw,height:h,fill:color,rx:3});if(key==='up')attachUnplannedTooltip(rect,m.unit,year,m.i,m.name,v);else rect.append(svgEl('title',{},m.unit+' '+m.name+' · '+key.toUpperCase()+' '+annualNumber(v)));svg.append(rect)}
-     if(h>=16)labels.push(txt(x,(y(off)+y(next))/2+4,f(v,0),key==='po'?'#49320d':'#fff',11,700));else if(v>0)tiny.push({key,v});off=next;
+     if(h>=16)labels.push(txt(x,(y(off)+y(next))/2+4,f(v,0),key==='po'?'#49320d':['remaining','outside'].includes(key)?'#34465a':'#fff',11,700));else if(v>0)tiny.push({key,v});off=next;
     }
     tiny.forEach((z,j)=>{const t=txt(x,Math.max(11,y(off)-8-j*12),f(z.v,0),z.key==='po'?'#896014':z.key==='up'?'#a32f3b':'#286c94',10,700);t.setAttribute('paint-order','stroke');t.setAttribute('stroke','#fff');t.setAttribute('stroke-width',3);labels.push(t)});
    }else labels.push(txt(x,bottom-10,'—','#94a3b8',12));
@@ -74,9 +74,9 @@ function analysisMonthlyChart(host,models,year){
   if(phPath)svg.append(svgEl('path',{d:phPath,fill:'none',stroke:'#64748b','stroke-width':2}));labels.forEach(t=>svg.append(t));inner.append(svg);
   const table=element('table',undefined,'annual-aligned-table analysis-month-table'),cg=element('colgroup');[left,...cols.map(()=>slot),right].forEach(v=>{const col=element('col');col.style.width=(v/width*100)+'%';cg.append(col)});table.append(cg);
   const head=element('thead'),h=element('tr'),first=element('th','ชั่วโมง');if(n>1)first.rowSpan=2;h.append(first);analysisMonths.forEach(m=>{const th=element('th',m);th.colSpan=n;h.append(th)});const edge=element('th','');if(n>1)edge.rowSpan=2;h.append(edge);head.append(h);if(n>1){const u=element('tr');cols.forEach(m=>u.append(element('th',m.unit.replace('CHN-',''))));head.append(u)}table.append(head);
-  const body=element('tbody'),metrics=[['PH','ph'],['AAH','aah'],['POH','po'],['UOH','up'],['AAH/PH (%)','ratio'],['AAH สะสม','cumulative'],['Scope CI/MO','scope']];
-  for(const [l,key] of metrics){const tr=element('tr');tr.append(element('th',l));const vals=cols.map(m=>key==='ratio'?(m.known?100*m.aah/m.ph:null):m[key]),mx=Math.max(0,...vals.filter(analysisNum));cols.forEach((m,i)=>{const v=vals[i],td=element('td',analysisNum(v)?f(v,2)+(key==='ratio'?'%':''):v??'—');if(analysisNum(v)&&key!=='ph'){if(v===0&&m.known&&['po','up'].includes(key)){td.style.backgroundColor='#dcf3e5';td.style.color='#23734d'}else if(mx>0){const hue=['po','up'].includes(key)?6:205;td.style.backgroundColor='hsl('+hue+' 60% '+(98-v/mx*20)+'%)'}}if(key==='scope'&&String(v).includes('MO'))td.replaceChildren(element('span',v,'analysis-mo-tag'));tr.append(td)});tr.append(element('td',''));body.append(tr)}table.append(body);inner.append(table);
- };draw();box.body.append(element('p','PH = ชั่วโมงปฏิทินของเดือน · AAH/PH เป็นสัดส่วนต่อชั่วโมงเต็มเดือน ไม่ใช่ผล CAH รายเดือน · — = ไม่มีรายงานครบสามค่า','note'));return box.p;
+  const body=element('tbody'),metrics=[['PH','ph'],['AAH','aah'],['POH','po'],['UOH','up'],['รวมชั่วโมงจริง','reported'],['Unaccounted','unaccounted'],['Remaining PH','remaining'],['นอกช่วง COD','outside'],['เกิน PH','over'],['AAH/PH (%)','ratio'],['AAH สะสม','cumulative'],['Scope CI/MO','scope']];
+  for(const [l,key] of metrics){const tr=element('tr');tr.append(element('th',l));const vals=cols.map(m=>key==='ratio'?(m.known?100*m.aah/m.ph:null):m[key]),mx=Math.max(0,...vals.filter(analysisNum));cols.forEach((m,i)=>{const v=vals[i],td=element('td',analysisNum(v)?f(v,2)+(key==='ratio'?'%':''):v??'—');if(analysisNum(v)&&key!=='ph'){if(v===0&&m.known&&['po','up'].includes(key)){td.style.backgroundColor='#dcf3e5';td.style.color='#23734d'}else if(mx>0){const hue=['po','up'].includes(key)?6:205;td.style.backgroundColor='hsl('+hue+' 60% '+(98-v/mx*20)+'%)'}}if(analysisNum(v)&&['unaccounted','remaining','outside','over'].includes(key)){td.style.backgroundColor=v>0?(key==='over'?'#fce1e2':PH_BALANCE_COLORS[key]):'#fff';td.style.color='#34465a'}if(key==='scope'&&String(v).includes('MO'))td.replaceChildren(element('span',v,'analysis-mo-tag'));tr.append(td)});tr.append(element('td',''));body.append(tr)}table.append(body);inner.append(table);
+ };draw();box.body.append(element('p',PH_BALANCE_NOTE,'note'),element('p','PH = ชั่วโมงปฏิทินของเดือน · AAH/PH เป็นสัดส่วนต่อชั่วโมงเต็มเดือน ไม่ใช่ผล CAH รายเดือน · — = ไม่มีรายงานครบสามค่า','note'));return box.p;
 }
 function analysisCumulative(host,models,year){
  const box=analysisCard(host,'AAH สะสม เทียบเป้าหมาย CAH รายปี · '+year),width=1100,left=80,right=24,top=35,bottom=235,height=275,step=(width-left-right)/12,colors2=['#287eaf','#7955a2'],max=Math.max(1000,Math.ceil(Math.max(0,...models.flatMap(g=>[g.row?.cah,...g.months.map(m=>m.cumulative)].filter(analysisNum)))/1000)*1000),y=v=>bottom-v/max*(bottom-top),x=i=>left+(i+.5)*step,svg=svgEl('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':'AAH สะสมจากรายงานรายเดือนและเป้าหมาย CAH รายปี'});
