@@ -71,6 +71,7 @@ function impactYearLabel(r){return ({yes:'ครบ CAH',no:'ไม่ครบ 
 function impactAnnualColor(cells,state){const color=state==='yes'?'#e4f6e9':state==='no'?'#fce5e6':state==='partial'?'#f0f3f7':'#f8fafc';for(const td of cells){td.style.backgroundColor=color;td.style.color=state==='yes'?'#22613c':state==='no'?'#8d3037':'#52677d'}}
 function impactEventsForYear(r){
  const source=annualEvents(r.unit,r.year).filter(isCAHImpactEvent);
+ if(r.unit==='CHN-C1')return source.map(e=>({...e,members:e.members||[e]})).sort((a,b)=>b.yearHours-a.yearHours);
  const flood=source.filter(e=>/น้ำท่วม|flood/i.test(e.description||'')),ordinary=source.filter(e=>!flood.includes(e)).map(e=>({...e,members:[e]}));
  if(flood.length){
  const ranges=unionEventIntervals(flood),months=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}),start=ranges[0]?.[0],end=ranges.at(-1)?.[1],from=Number.isFinite(start)?months.format(new Date(start)):'',to=Number.isFinite(end)?months.format(new Date(end-1)):'';
@@ -82,8 +83,8 @@ function impactEventsForYear(r){
 function impactEventDetails(detail,rows,units,options={}){
  const all=!!options.allEvents,source=options.source||impactEventsForYear;
  const ordered=[...rows].sort((a,b)=>+b.year-+a.year||units.indexOf(a.unit)-units.indexOf(b.unit)),groups=ordered.map(r=>({r,ev:source(r)}));
- if(!all)detail.append(element('p','CAH Impact: เฉพาะ D1 / U1 (ปลดเครื่องออกจากระบบ) · Derate เป็นบทปรับ ไม่หัก AAH ตามหลักเกณฑ์ที่กำหนด · % เทียบ CAH เป็นสัดส่วนระยะเวลาเหตุการณ์ ไม่ใช่ชั่วโมงสูญเสีย AAH ที่ยืนยันแล้ว','note'));
- if(all)detail.append(element('p','แสดงเหตุการณ์รายปีจาก Analysis (ยกเว้น RS) · D1/U1 แสดง % เทียบ CAH · ประเภทอื่นแสดงระยะเวลาและ MWh Loss เท่านั้น · ชั่วโมงตัดตามปี ไม่ใช่ AAH ที่เสียไปจริง · MWh Loss เป็นยอดเต็มรายการ ไม่รวมซ้ำข้ามปี','note'));
+ if(!all)detail.append(element('p','CAH Impact: D1 / U1 · CHN-C1 ต้องครบ C11 C12 C10 และเวลาเริ่ม–สิ้นสุดตรงกัน · Derate เป็นบทปรับ ไม่หัก AAH ตามหลักเกณฑ์ที่กำหนด · % เทียบ CAH เป็นสัดส่วนระยะเวลาเหตุการณ์ ไม่ใช่ชั่วโมงสูญเสีย AAH ที่ยืนยันแล้ว','note'));
+ if(all)detail.append(element('p','แสดงเหตุการณ์รายปีจาก Annual Report (ยกเว้น RS) · % เทียบ CAH แสดงเฉพาะ D1/U1 ที่เข้าเกณฑ์ (CHN-C1 ต้องครบสามเครื่องพร้อมกัน) · ประเภทอื่นแสดงระยะเวลาและ MWh Loss เท่านั้น · ชั่วโมงตัดตามปี ไม่ใช่ AAH ที่เสียไปจริง · MWh Loss เป็นยอดเต็มรายการ ไม่รวมซ้ำข้ามปี','note'));
  const admin=window.cahImpactService?.isAdmin(),edits=[],suggestions=element('datalist');suggestions.id='impact-factor-options';['ยังไม่ยืนยัน','ภายใน','ภายนอก','ภายในและภายนอก'].forEach(v=>{const o=element('option');o.value=v;suggestions.append(o)});if(admin)detail.append(suggestions);
  const maxH=Math.max(0,...groups.flatMap(g=>g.ev.map(e=>e.yearHours)).filter(Number.isFinite)),maxP=Math.max(0,...groups.flatMap(g=>g.r.cah>0?g.ev.filter(isCAHImpactEvent).map(e=>e.yearHours/g.r.cah*100):[]).filter(Number.isFinite)),maxLoss=Math.max(0,...groups.flatMap(g=>g.ev.map(e=>e.loss)).filter(Number.isFinite));
  const heat=(td,v,max,color='#df6972')=>{if(!Number.isFinite(v)||max<=0)return;td.classList.add('impact-bar-cell');td.style.setProperty('--bar-pct',Math.min(100,Math.max(0,v/max*100))+'%');td.style.setProperty('--bar-color',color);td.title=td.textContent};
