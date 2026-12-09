@@ -8,7 +8,7 @@ async function loadCHNEvents(){
   if(!res.ok)throw Error(block+' HTTP '+res.status);
   const text=await res.text(),json=JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1));
   if(json.status!=='ok'||!json.table)throw Error(block+' อ่านตารางไม่ได้');
-  return json.table.rows.map(row=>{const c=row.c.map(c=>c?.v??'');return {id:String(c[0]),block,unit:String(c[2]),year:String(c[3]),start:String(c[4]),end:String(c[5]),hours:number(c[6]),type:String(c[8]),cause:String(c[9]),loss:number(c[13]),description:String(c[14]),source:String(c[15]),row:c[16]}}).filter(e=>e.id&&/^\d{4}$/.test(e.year));
+  return json.table.rows.map(row=>{const c=row.c.map(c=>c?.v??'');return {id:String(c[0]),block,unit:String(c[2]),year:String(c[3]),start:String(c[4]),end:String(c[5]),hours:number(c[6]),type:String(c[8]),cause:String(c[9]),mwDuring:number(c[12]),loss:number(c[13]),description:String(c[14]),source:String(c[15]),row:c[16]}}).filter(e=>e.id&&/^\d{4}$/.test(e.year));
  }));
  chnEvents=results.flatMap(r=>r.status==='fulfilled'?r.value:[]);
  const failed=results.filter(r=>r.status==='rejected');if(failed.length)chnEventError='โหลด Event ไม่ครบ: '+failed.map(r=>r.reason.message).join(' · ');
