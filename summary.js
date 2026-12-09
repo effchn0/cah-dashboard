@@ -60,7 +60,8 @@ function summaryCAHOverview(host){
    const mean=k=>present&&rs.every(r=>num(r[k]))?rs.reduce((n,r)=>n+r[k],0)/units.length:null;
    const comparable=present&&rs.every(valid),final=+year<CURRENT&&comparable&&rs.every(r=>r.final&&r.months===12);
    const matched= !paired||!present?present:(rs.every(r=>r.final)||((rs[0].months!=null&&rs[0].months===rs[1].months)||(rs.every(r=>r.prior?.scope==='COD partial'||r.scope==='COD partial'))));
-   return {year,rs,cah:mean('cah'),aah:mean('aah'),po:mean('po'),up:mean('up'),valid:comparable&&matched,final:final&&matched,matched};
+   const balances=present?rs.map(reportHourBalance):[],balanceMean=k=>present&&balances.every(b=>num(b[k]))?balances.reduce((n,b)=>n+b[k],0)/units.length:null;
+   return {year,rs,unaccounted:balanceMean('unaccounted'),remaining:balanceMean('remaining'),outside:balanceMean('outside'),over:balanceMean('over'),cah:mean('cah'),aah:mean('aah'),po:mean('po'),up:mean('up'),valid:comparable&&matched,final:final&&matched,matched};
   });
   const closed=recordsByYear.filter(r=>+r.year<CURRENT&&r.final&&r.valid),failed=closed.filter(r=>gap(r)>0),met=closed.length-failed.length,rate=closed.length?100*met/closed.length:null,avg=k=>closed.length&&closed.every(r=>num(r[k]))?closed.reduce((n,r)=>n+r[k],0)/closed.length:null;
   const totalGap=closed.length?failed.reduce((n,r)=>n+gap(r),0):null,totalCah=closed.length?closed.reduce((n,r)=>n+r.cah,0):null,avgPh=closed.length?closed.reduce((n,r)=>n+((+r.year%4===0&&(+r.year%100!==0||+r.year%400===0))?8784:8760),0)/closed.length:null;
@@ -91,11 +92,11 @@ function summaryCAHOverview(host){
    const xx=x(i),bw=Math.min(step*.76,72);
    if(r.valid){
     let off=0;const small=[];
-    for(const [k,c] of [['aah','#418bb4'],['po','#d3a34b'],['up','#ce6062']]){
+    for(const [k,c] of [['aah','#418bb4'],['po','#d3a34b'],['up','#ce6062'],...['unaccounted','remaining','outside'].filter(k=>num(r[k])&&r[k]>0).map(k=>[k,PH_BALANCE_COLORS[k]])]){
      if(!num(r[k])||r[k]<0)continue;
      const high=off+r[k],height=y(off)-y(high);
      if(height>0){const rect=svgEl('rect',{x:xx-bw/2,y:y(high),width:bw,height,fill:c});rect.append(svgEl('title',{},r.year+' '+k.toUpperCase()+' '+f(r[k],2)+' ชม.'));svg.append(rect)}
-     if(height>=15){values.push(txt(xx,(y(high)+y(off))/2+4,fmt(r[k]),k==='po'?'#49320d':'#fff',12,700))}
+     if(height>=15){values.push(txt(xx,(y(high)+y(off))/2+4,fmt(r[k]),k==='po'?'#49320d':['remaining','outside'].includes(k)?'#34465a':'#fff',12,700))}
      else {small.push({k,c,v:r[k]})}
      off=high;
     }
@@ -119,8 +120,8 @@ function summaryCAHOverview(host){
   });
   if(line)svg.append(svgEl('path',{d:line,fill:'none',stroke:'#152b42','stroke-width':2,'stroke-dasharray':'4 2'}));
   svg.append(...values,...targets);
-  const legend=element('div',undefined,'lifetime-legend');for(const [label,color] of [['■ AAH','#418bb4'],['■ POH','#a77920'],['■ UOH','#ce6062'],['┄ CAH','#152b42'],['ปีครบ','#23734d'],['ปีไม่ครบ','#b13c45'],['ปีไม่สมบูรณ์','#64748b']]){const item=element('span',label);item.style.color=color;legend.append(item)}
-  plot.append(svg,legend);card.append(plot);
+  const legend=element('div',undefined,'lifetime-legend');for(const [label,color] of [['■ AAH','#418bb4'],['■ POH','#a77920'],['■ UOH','#ce6062'],...PH_BALANCE_LEGEND,['┄ CAH','#152b42'],['ปีครบ','#23734d'],['ปีไม่ครบ','#b13c45'],['ปีไม่สมบูรณ์','#64748b']]){const item=element('span',label);item.style.color=color;legend.append(item)}
+  plot.append(svg,legend,element('p',PH_BALANCE_NOTE,'note'));card.append(plot);
   grid.append(card);
  }
  host.append(grid,element('p','ค่าเฉลี่ยและสถิติผลสำเร็จใช้ปีสมบูรณ์ที่เปรียบเทียบได้เท่านั้น · ปี COD และปีปัจจุบันที่ไม่ครบแสดงในกราฟเมื่อข้อมูลเทียบกันได้ · CHN-C2 = (C21 + C22) ÷ 2','note'));
