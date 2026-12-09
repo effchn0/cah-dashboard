@@ -32,7 +32,7 @@ function renderEventAnalysis(){
  document.querySelector('#unplannedTooltip')?.remove();
  const host=$('chnPanel');host.replaceChildren();host.hidden=false;$('standardAnalysis').hidden=true;$('eventPanel').hidden=true;$('unitTabs').hidden=true;document.querySelector('.filters').hidden=true;comparisonTabs.hidden=true;
  const units=eventAnalysisUnit==='CHN-C2'?['CHN-C21','CHN-C22']:[eventAnalysisUnit],rows=eventAnalysisRows(units),years=[...new Set(rows.map(r=>String(r.year)))].sort((a,b)=>+a-+b);
- $('title').textContent='Event Analysis · '+(eventAnalysisUnit==='CHN-C2'?'CHN-C2 (C21+C22)':eventAnalysisUnit);$('intro').textContent='เหตุการณ์รายปี · ทุกประเภทตาม Annual Report · D1/U1 ตามเกณฑ์ CAH Impact';
+ $('title').textContent='Event Analysis · '+(eventAnalysisUnit==='CHN-C2'?'CHN-C2 (C21+C22)':eventAnalysisUnit);$('intro').textContent='เหตุการณ์รายปี · ทุกประเภทตาม Annual Report · U1–U4 ตามเกณฑ์ CAH Impact';
  if(eventAnalysisYear!=='all'&&!years.includes(eventAnalysisYear))eventAnalysisYear='all';
  const anchor=element('div',undefined,'impact-top-anchor'),toolbar=element('div',undefined,'impact-toolbar event-analysis-toolbar'),first=element('div',undefined,'event-analysis-row'),tabs=element('div',undefined,'unit-tabs impact-unit-selector'),filters=element('div',undefined,'unit-tabs event-analysis-filters');
  for(const u of ['CHN-C1','CHN-C21','CHN-C22','CHN-C2']){const b=element('button',u==='CHN-C2'?'CHN-C2 (C21+C22)':u,eventAnalysisUnit===u?'active':'');b.type='button';b.setAttribute('aria-pressed',String(eventAnalysisUnit===u));b.onclick=()=>{eventAnalysisUnit=u;renderEventAnalysis()};tabs.append(b)}
