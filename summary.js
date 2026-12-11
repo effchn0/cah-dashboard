@@ -1,6 +1,6 @@
 /* Summary CAH: authenticated database-driven analyses and source pages. */
 let summaryCAHData=null,summaryCAHLoading=null,summaryCAHError='',summaryCAHUnit='C2';
-const SUMMARY_CAH_SHEETS={sources:26000301,sections:26000302,annual:26000303,contract:26000304,maintenance:26000305,inventory:26000306};
+const SUMMARY_CAH_SHEETS={sources:26000301,sections:26000302,contract:26000304,maintenance:26000305,inventory:26000306};
 function clearSummaryCAH(){if(typeof annualPlanRows!=='undefined')annualPlanRows=[];summaryCAHData=null;summaryCAHError=''}
 async function loadSummaryCAH(force=false){
  if(summaryCAHLoading)return summaryCAHLoading;
@@ -15,7 +15,7 @@ async function loadSummaryCAH(force=false){
    const headers=json.table.cols.map(c=>c.label);
    return [key,json.table.rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,row.c[i]?.v??null])))];
   }));
-  summaryCAHData=Object.fromEntries(result);summaryCAHData.loaded=new Date();if(typeof applyAnnualPlanRows==='function')applyAnnualPlanRows(summaryCAHData.contract);
+  summaryCAHData=Object.fromEntries(result);summaryCAHData.annual=[];summaryCAHData.loaded=new Date();if(typeof applyAnnualPlanRows==='function')applyAnnualPlanRows(summaryCAHData.contract);
   if(section==='summary')renderSummaryCAH();else if(section==='cah-impact')renderCAHImpact();
   return summaryCAHData;
  })().catch(error=>{summaryCAHError=error.message;if(section==='summary')renderSummaryCAH();else if(section==='cah-impact')renderCAHImpact();return null}).finally(()=>summaryCAHLoading=null);
@@ -24,10 +24,8 @@ async function loadSummaryCAH(force=false){
 function summaryCAHUnits(){return summaryCAHUnit==='C2'?['CHN-C21','CHN-C22']:[summaryCAHUnit]}
 function summaryCAHSource(id,page){const source=summaryCAHData?.sources.find(s=>s.source_id===id)||summaryCAHData?.archiveIndex?.find(s=>s.source_id===id);return (source?.name||id||'AAH Report ล่าสุดใน CAH DB')+(page?' · หน้า '+page:'')}
 function summaryCAHAnnual(){
- const allowed=summaryCAHUnits(),legacy=summaryCAHData.annual.filter(r=>allowed.includes(r.unit)).map(r=>({...r,year:String(r.year),valid:Number.isFinite(r.cah)&&Number.isFinite(r.aah),final:+r.year<CURRENT&&r.scope!=='COD partial',months:r.scope==='COD partial'||+r.year>=CURRENT?null:12,origin:'เอกสาร',gap:Math.max(0,r.cah-r.aah)}));
- const merged=new Map(legacy.map(r=>[r.unit+':'+r.year,r]));
- for(const r of records.filter(r=>allowed.includes(r.unit))){const prior=merged.get(r.unit+':'+r.year);merged.set(r.unit+':'+r.year,{...r,origin:'AAH Report ล่าสุด',prior,source_id:null,page:null,final:+r.year<CURRENT&&prior?.scope!=='COD partial'&&r.final&&r.months===12,months:prior?.scope==='COD partial'?null:r.months})}
- return [...merged.values()].sort((a,b)=>+a.year-+b.year||a.unit.localeCompare(b.unit));
+ const allowed=summaryCAHUnits();
+ return records.filter(r=>allowed.includes(r.unit)).map(r=>({...r,origin:r.sourceSheet||'CAH DB · ชีตรวมรายปี',source_id:null,page:null})).sort((a,b)=>+a.year-+b.year||a.unit.localeCompare(b.unit));
 }
 function summaryCAHTable(headers,rows,options={}){
  const wrap=element('div',undefined,'summary-table-wrap'),table=element('table',undefined,'summary-data-table'),head=element('thead'),tr=element('tr'),body=element('tbody');
