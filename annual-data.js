@@ -38,8 +38,11 @@ async function loadAnnualSourceData(){
  annualFuturePlans=merged.rows.filter(r=>+r.year>CURRENT);
  return merged.rows.filter(r=>+r.year<=CURRENT);
 }
-function showAnnualSourceStatus(){
- let note=document.getElementById('annualSourceStatus');if(!note){note=element('details');note.id='annualSourceStatus';note.style.cssText='margin:8px 0 12px;font-size:13px;color:#775a23';$('title').after(note)}
- note.replaceChildren();note.hidden=!annualSourceWarnings.length;
- if(annualSourceWarnings.length){note.append(element('summary','ตรวจสอบค่า CAH ต้นทาง '+annualSourceWarnings.length+' รายการ'));annualSourceWarnings.forEach(t=>note.append(element('p',t)))}
+function showAnnualSourceStatus(host=null){
+ document.getElementById('annualSourceStatus')?.remove();
+ if(!host||!annualSourceWarnings.length)return;
+ const note=element('details',undefined,'pg-review-list');note.id='annualSourceStatus';
+ note.style.cssText='margin:12px 0;font-size:13px;color:#775a23';note.open=false;
+ note.append(element('summary','ตรวจสอบค่า CAH ต้นทาง '+annualSourceWarnings.length+' รายการ'));
+ const list=element('ul');annualSourceWarnings.forEach(t=>list.append(element('li',t)));note.append(list);host.append(note);
 }
