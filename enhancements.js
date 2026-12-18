@@ -22,34 +22,35 @@ function maintenanceLine(){ /* Maintenance is shown inside the annual charts. */
 /* Report-hour reconciliation: no changes to AAH, POH, UOH or contract targets. */
 const PH_BALANCE_COLORS={unaccounted:'#a0a8b2',remaining:'#dce4ec',outside:'#f1f3f5'};
 const PH_BALANCE_LEGEND=[['■ Unaccounted Hours',PH_BALANCE_COLORS.unaccounted],['■ Remaining PH',PH_BALANCE_COLORS.remaining],['□ นอกช่วงรายงาน (COD)', '#a6adb6']];
-const PH_BALANCE_NOTE='Unaccounted Hours = PH ในช่วงรายงาน − (AAH + POH + UOH) เฉพาะค่าบวก · เกิน PH แสดงแยก ไม่ปรับยอดจริง · Remaining PH คือช่วงหลังงวดล่าสุด ไม่ใช่ชั่วโมงสูญหาย · CHN-C21/C22 ปี 2014 ใช้ช่วงข้อมูล ก.ค.–ธ.ค. 4,416 ชม. (ไม่ใช่การยืนยันวัน COD จริง) · หากรายงานเดือนปัจจุบันมีข้อมูลแต่ไม่มีวันตัดงวด ใช้ยอดชั่วโมงเดือนนั้นเป็นตัวประมาณงวดและระบุไว้ · UH แผนรวมตามสัญญา = PH − CAH เป็นคนละตัวแปร';
+const PH_BALANCE_NOTE='Unaccounted Hours = PH ในช่วงรายงาน − (AAH + POH + UOH) เฉพาะค่าบวก; ต่างจากการปัดเศษ AH ไม่เกิน 0.005 ชม. แสดงเป็นศูนย์ · ส่วนต่างจากข้อมูลต่างฐานยังไม่ถือเป็นเหตุการณ์หยุดเครื่อง · เกิน PH แสดงแยก ไม่ปรับยอดจริง · Remaining PH คือช่วงหลังงวดล่าสุด ไม่ใช่ชั่วโมงสูญหาย · ฐานตรวจปีแรก C1 ปี 2008 และ C21/C22 ปี 2014 ใช้ 15 ก.ค.–31 ธ.ค. 4,080 ชม. ตามผลตรวจ AH/Event; ดู CHN_Hours_Recheck · หากรายงานเดือนปัจจุบันมีข้อมูลแต่ไม่มีวันตัดงวด ใช้ยอดชั่วโมงเดือนนั้นเป็นตัวประมาณงวดและระบุไว้ · UH แผนรวมตามสัญญา = PH − CAH เป็นคนละตัวแปร';
 function reportPH(year,month=null){const y=+year;if(!Number.isInteger(y)||y<1900)return null;return month===null?(Date.UTC(y+1,0,1)-Date.UTC(y,0,1))/3600000:(Date.UTC(y,month+1,1)-Date.UTC(y,month,1))/3600000}
-function reportCODMonth(r){return +r?.year===2014&&['CHN-C21','CHN-C22'].includes(r.unit)?6:null}
+function reportCODMonth(r){return (+r?.year===2008&&r.unit==='CHN-C1'||+r?.year===2014&&['CHN-C21','CHN-C22','CHN-C2'].includes(r.unit))?6:null}
+function reportCODDateUTC(r){const m=reportCODMonth(r);return m===null?null:Date.UTC(+r.year,m,15)}
 function reportMonthKnown(m){return !!m&&[m.aah,m.po,m.up].every(v=>Number.isFinite(v)&&v>=0)}
 function reportHourBalance(r){
  const ph=reportPH(r?.year),empty={ph,reported:null,reportPH:null,unaccounted:null,remaining:null,outside:null,over:null,estimated:false};
  if(!r||!Number.isFinite(ph)||r.missing||+r.year>CURRENT||![r.aah,r.po,r.up].every(v=>Number.isFinite(v)&&v>=0))return empty;
- const y=+r.year,reported=r.aah+r.po+r.up,cod=reportCODMonth(r),outside=cod===null?0:(Date.UTC(y,cod,1)-Date.UTC(y,0,1))/3600000;
+ const y=+r.year,reported=r.aah+r.po+r.up,cod=reportCODMonth(r),outside=cod===null?0:(reportCODDateUTC(r)-Date.UTC(y,0,1))/3600000;
  if(cod===null&&(r.scope==='COD partial'||r.prior?.scope==='COD partial'))return {...empty,reported};
  let elapsed=ph,estimated=false;
  if(y===CURRENT){const currentMonth=+new Intl.DateTimeFormat('en',{month:'numeric',timeZone:'Asia/Bangkok'}).format(new Date())-1,months=r.monthly||[],last=months.map(reportMonthKnown).lastIndexOf(true);if(last<0||last>currentMonth)return {...empty,reported,outside};elapsed=(Date.UTC(y,last+1,1)-Date.UTC(y,0,1))/3600000;if(last===currentMonth){const m=months[last],monthPH=reportPH(y,last),accounted=m.aah+m.po+m.up;if(accounted>monthPH+.01)return {...empty,reported,outside};elapsed=(Date.UTC(y,last,1)-Date.UTC(y,0,1))/3600000+Math.min(monthPH,accounted);estimated=true}}
- const reportPHours=Math.max(0,elapsed-outside),delta=reportPHours-reported;
+ const reportPHours=Math.max(0,elapsed-outside),rawDelta=reportPHours-reported,delta=Math.abs(rawDelta)<.00501?0:rawDelta;
  return {ph,reported,reportPH:reportPHours,unaccounted:Math.max(0,delta),remaining:Math.max(0,ph-elapsed),outside,over:Math.max(0,-delta),estimated};
 }
 function reportBalanceSegments(r){const b=reportHourBalance(r);return [['Unaccounted Hours',b.unaccounted,PH_BALANCE_COLORS.unaccounted],['Remaining PH',b.remaining,PH_BALANCE_COLORS.remaining],['นอกช่วงรายงาน (COD)',b.outside,PH_BALANCE_COLORS.outside]].filter(([,v])=>Number.isFinite(v)&&v>0)}
 function reportMonthlyBalance(r,i,actual){
  const ph=reportPH(r?.year,i),none={reported:null,unaccounted:null,remaining:null,outside:null,over:null};
  if(!Number.isFinite(ph)||!r)return none;
- const cod=reportCODMonth(r),known=reportMonthKnown(actual),reported=known?actual.aah+actual.po+actual.up:null;
- if(cod!==null&&i<cod&&(!known||reported===0))return {...none,reported,unaccounted:0,remaining:0,outside:ph,over:0};
- const year=+r.year,b=reportHourBalance(r),before=(Date.UTC(year,i,1)-Date.UTC(year,0,1))/3600000;
- if(!Number.isFinite(b.remaining))return {...none,reported};
- const elapsed=Math.min(ph,Math.max(0,b.ph-b.remaining-before)),remaining=ph-elapsed;
- if(!known)return {...none,remaining,outside:0};
- const delta=elapsed-reported;
- return {reported,unaccounted:Math.max(0,delta),remaining,outside:0,over:Math.max(0,-delta)};
+ const year=+r.year,monthStart=Date.UTC(year,i,1),codStart=reportCODDateUTC(r),known=reportMonthKnown(actual),reported=known?actual.aah+actual.po+actual.up:null;
+ const outside=codStart===null?0:Math.max(0,Math.min(ph,(codStart-monthStart)/3600000));
+ const b=reportHourBalance(r),before=(monthStart-Date.UTC(year,0,1))/3600000;
+ if(!Number.isFinite(b.remaining))return {...none,reported,outside};
+ const elapsedCalendar=Math.min(ph,Math.max(0,b.ph-b.remaining-before)),elapsed=Math.max(0,elapsedCalendar-outside),remaining=ph-elapsedCalendar;
+ if(outside===ph&&(!known||reported===0))return {...none,reported,unaccounted:0,remaining,outside,over:0};
+ if(!known)return {...none,remaining,outside};
+ const rawDelta=elapsed-reported,delta=Math.abs(rawDelta)<.00501?0:rawDelta;
+ return {reported,unaccounted:Math.max(0,delta),remaining,outside,over:Math.max(0,-delta)};
 }
-
 function annualChartScale(rows,cut){
  const max=Math.ceil(Math.max(8784,...rows.map(r=>(r.aah??0)+(r.po??0)+(r.up??0)),...rows.map(r=>r.cah??0))/500)*500;
  const anchors=rows.flatMap(r=>[r.aah,r.cah]).filter(v=>v!==null&&Number.isFinite(v)&&v>0);
@@ -218,7 +219,7 @@ function annualTableGroups(table,columnCount){
  for(const group of [...definitions,{id:'all',name:'ดูทั้งหมด'}]){
   const button=element('button',group.name);button.type='button';button.setAttribute('role','tab');button.onclick=()=>choose(group.id);buttons.push({button,key:group.id});tabs.append(button);
  }
- controls.append(tabs,description);choose('result');return controls;
+ const auditLink=element('a','ผลตรวจข้อมูลรายปี · CHN_Hours_Recheck');auditLink.href='https://docs.google.com/spreadsheets/d/'+ID+'/edit#gid=1812202630';auditLink.target='_blank';auditLink.rel='noopener noreferrer';auditLink.style.cssText='display:inline-block;margin-top:6px;font-size:12px';controls.append(tabs,description,auditLink);choose('result');return controls;
 }
 const annualGroupStyle=element('style');annualGroupStyle.textContent=`
 .annual-table-controls{margin:12px 0 0;padding:12px 14px;background:#f5f8fc;border:1px solid #dbe5ef;border-radius:12px 12px 0 0}.annual-table-tabs{display:flex;gap:6px;flex-wrap:wrap}.annual-table-tabs button{border:1px solid #ccdae7;background:#fff;color:#365670;border-radius:8px;padding:8px 16px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.annual-table-tabs button.active{background:#173f62;color:#fff;border-color:#173f62}.annual-table-description{margin:8px 0 0;color:#61768b;font-size:12px;line-height:1.5}.annual-aligned-table{margin-top:0!important}.annual-aligned-table th,.annual-aligned-table td{font-size:clamp(10px,.78vw,13px)!important;padding:8px 4px!important;vertical-align:middle}.annual-aligned-table tbody th{color:#25445d;background:#edf3f9;font-weight:650;text-align:left}.annual-aligned-table .annual-table-group th{background:#dce8f3;color:#193d5b;text-align:left;padding:9px 12px!important;font-size:13px!important}.annual-aligned-table tbody tr[data-metric="status"] td{font-weight:700}.annual-aligned-table tbody tr[data-metric="gap"] th,.annual-aligned-table tbody tr[data-metric="outsideCAH"] th{font-weight:700}.annual-aligned-table tbody tr[data-metric="scope"] td{font-size:11px!important;line-height:1.5}.annual-aligned-table tbody tr[data-metric="planBasis"] td{font-size:10px!important;line-height:1.5}@media(max-width:760px){.annual-table-tabs button{padding:7px 10px;font-size:12px}.annual-table-controls{padding:10px}.annual-aligned-table th,.annual-aligned-table td{padding:6px 3px!important}}
