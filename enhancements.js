@@ -58,11 +58,19 @@ function annualChartScale(rows,cut){
 }
 function annualOutagePlan(r){
  if(!r)return {ph:null,uh:null,po:null,uo:null,status:'MISSING',basis:'ไม่มีข้อมูล'};
- const year=Number(r.year),ph=(year%4===0&&(year%100!==0||year%400===0)?366:365)*24;
- const plan=annualPlanRows.find(p=>p.unit===r.unit&&Number(p.year)===year),matches=plan&&Number.isFinite(plan.cah)&&Math.abs(plan.cah-r.cah)<.001;
- const partial=matches&&plan.status==='PARTIAL',uh=!partial&&Number.isFinite(r.cah)?ph-r.cah:null;
- const explicit=Number.isFinite(r.contractPo),po=partial?null:explicit?r.contractPo:matches&&Number.isFinite(plan.po)?plan.po:null;
- return {ph,uh,po,uo:uh!==null&&po!==null?uh-po:null,status:explicit?'DOCUMENT':matches?plan.status||'DOCUMENT':'MISSING',basis:explicit?'POH ตามสัญญาที่ระบุ':matches?plan.basis||'Table I ตาม CAH DB':'ยังไม่มี POH แผนที่ตรงกับ Unit / ปี / CAH',source:matches?plan.source_id:null};
+ const year=Number(r.year),calendarPH=(year%4===0&&(year%100!==0||year%400===0)?366:365)*24;
+ const plan=annualPlanRows.find(p=>p.unit===r.unit&&Number(p.year)===year);
+ const partial=!!plan&&(plan.status==='PARTIAL'||(/partial/i.test(plan.scope||'')&&!Number.isFinite(plan.ph)));
+ const ph=partial?null:calendarPH,uh=ph!==null&&Number.isFinite(r.cah)?ph-r.cah:null;
+ const explicit=Number.isFinite(r.contractPo);
+ // A documented POH belongs to its unit/year even when an annual CAH adjustment differs.
+ const documentedPO=plan&&Number.isFinite(plan.po)&&plan.status!=='PARTIAL';
+ const po=explicit?r.contractPo:documentedPO?plan.po:null;
+ const differentCAH=plan&&Number.isFinite(plan.cah)&&Number.isFinite(r.cah)&&Math.abs(plan.cah-r.cah)>=.001;
+ let basis=explicit?'POH ตามสัญญาที่ระบุ':documentedPO?plan.basis||'Table I ตาม CAH DB':'ยังไม่มี POH แผนที่ตรงกับ Unit / ปี';
+ if(documentedPO&&differentCAH)basis+=' · CAH ในตารางสัญญา '+f(plan.cah,0)+' ชม. ต่างจาก CAH รายปี '+f(r.cah,0)+' ชม.; คง POH จากเอกสารตาม Unit/ปี';
+ if(partial)basis+=' · ปีสัญญาไม่เต็มปี ยังไม่คำนวณ PH/UOH จนยืนยันช่วงเวลา';
+ return {ph,uh,po,uo:uh!==null&&po!==null?uh-po:null,status:explicit?'DOCUMENT':documentedPO?plan.status||'DOCUMENT':partial?'PARTIAL':'MISSING',basis,source:documentedPO?plan.source_id:null};
 }
 function availabilityBars(host,units,years,sourceRows=records,impactChart=null){
  const panel=annualPanel('AAH / PO / UO จริง และเป้าหมาย CAH รายปี'),ordered=[...new Set(years.map(String))].sort((a,b)=>+a-+b);
