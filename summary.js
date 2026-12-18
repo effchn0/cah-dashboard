@@ -59,13 +59,13 @@ function summaryCAHOverview(host){
    const comparable=present&&rs.every(valid),final=+year<CURRENT&&comparable&&rs.every(r=>r.final&&r.months===12);
    const matched= !paired||!present?present:(rs.every(r=>r.final)||((rs[0].months!=null&&rs[0].months===rs[1].months)||(rs.every(r=>r.prior?.scope==='COD partial'||r.scope==='COD partial'))));
    const balances=present?rs.map(reportHourBalance):[],balanceMean=k=>present&&balances.every(b=>num(b[k]))?balances.reduce((n,b)=>n+b[k],0)/units.length:null;
-   return {year,rs,unaccounted:balanceMean('unaccounted'),remaining:balanceMean('remaining'),outside:balanceMean('outside'),over:balanceMean('over'),cah:mean('cah'),aah:mean('aah'),po:mean('po'),up:mean('up'),valid:comparable&&matched,final:final&&matched,matched};
+   return {year,rs,unaccounted:balanceMean('unaccounted'),remaining:balanceMean('remaining'),outside:balanceMean('outside'),over:balanceMean('over'),cah:mean('cah'),aah:mean('aah'),po:mean('po'),up:mean('up'),valid:comparable&&matched,final:final&&matched,matched,...(paired?c2SharedRecord(source,year):{}),rs};
   });
   const closed=recordsByYear.filter(r=>+r.year<CURRENT&&r.final&&r.valid),failed=closed.filter(r=>gap(r)>0),met=closed.length-failed.length,rate=closed.length?100*met/closed.length:null,avg=k=>closed.length&&closed.every(r=>num(r[k]))?closed.reduce((n,r)=>n+r[k],0)/closed.length:null;
   const totalGap=closed.length?failed.reduce((n,r)=>n+gap(r),0):null,totalCah=closed.length?closed.reduce((n,r)=>n+r.cah,0):null,avgPh=closed.length?closed.reduce((n,r)=>n+((+r.year%4===0&&(+r.year%100!==0||+r.year%400===0))?8784:8760),0)/closed.length:null;
   const card=element('section',undefined,'lifetime-card'),head=element('div',undefined,'lifetime-head');
   head.append(element('div',title,'lifetime-title'),element('span',years.length?years[0]+' – '+years.at(-1):'ไม่มีข้อมูล','lifetime-period'));card.append(head);
-  card.append(element('p',paired?'ค่าเฉลี่ย C21 + C22 รายปี · เฉพาะช่วงข้อมูลตรงกัน':'ตั้งแต่ปีแรกที่มีข้อมูลถึงปีล่าสุด','lifetime-caption'));
+  card.append(element('p',paired?'Share CAH · ค่าเฉลี่ย AAH เทียบค่าเฉลี่ย CAH · ขาดหลัง Share คำนวณจากส่วนต่างเฉลี่ย':'ตั้งแต่ปีแรกที่มีข้อมูลถึงปีล่าสุด','lifetime-caption'));
   const hero=element('div',undefined,'lifetime-hero'),ring=element('div',undefined,'lifetime-ring');ring.style.setProperty('--achievement',(rate??0)+'%');ring.append(element('strong',rate===null?'—':f(rate,0)+'%'));
   const outcome=element('div');outcome.append(element('small','ความสำเร็จ CAH · '+(closed.length?closed[0].year+'–'+closed.at(-1).year:'ไม่มีปีสมบูรณ์')),element('h3',met+' / '+closed.length+' ปี'),element('span','ครบ '+met+' ปี','tag yes'),element('span','ไม่ครบ '+failed.length+' ปี','tag no'));hero.append(ring,outcome);card.append(hero);
   const stats=element('div',undefined,'lifetime-stats');stats.setAttribute('aria-label','สถิติปีปฏิทินสมบูรณ์ ไม่รวมปี '+CURRENT);
@@ -122,7 +122,7 @@ function summaryCAHOverview(host){
   plot.append(svg,legend,element('p',PH_BALANCE_NOTE,'note'));card.append(plot);
   grid.append(card);
  }
- host.append(grid,element('p','ค่าเฉลี่ยและสถิติผลสำเร็จใช้ปีสมบูรณ์ที่เปรียบเทียบได้เท่านั้น · ปี COD และปีปัจจุบันที่ไม่ครบแสดงในกราฟเมื่อข้อมูลเทียบกันได้ · CHN-C2 = (C21 + C22) ÷ 2','note'));
+ host.append(grid,element('p','ค่าเฉลี่ยและสถิติผลสำเร็จใช้ปีสมบูรณ์ที่เปรียบเทียบได้เท่านั้น · ปี COD และปีปัจจุบันที่ไม่ครบแสดงในกราฟเมื่อข้อมูลเทียบกันได้ · CHN-C2 Share CAH = เปรียบเทียบ (AAH C21 + AAH C22) ÷ 2 กับ (CAH C21 + CAH C22) ÷ 2; ไม่เฉลี่ยเปอร์เซ็นต์หรือรวมส่วนขาดก่อน Share','note'));
 }
 function summaryCAHNumeric(text){
  if(typeof text==='number')return text;
