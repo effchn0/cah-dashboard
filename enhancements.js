@@ -111,25 +111,25 @@ function availabilityBars(host,units,years,sourceRows=records,impactChart=null){
  const body=element('tbody');
  const numeric=r=>r!=null&&Number.isFinite(r);
  const contractPO=r=>annualOutagePlan(r).po;
- const valueOf=(r,key)=>{if(!r)return null;if(['reported','reportPH','unaccounted','remaining','outside','over'].includes(key))return reportHourBalance(r)[key];if(['ph','uhPlan','uoPlan'].includes(key)){const p=annualOutagePlan(r);return key==='ph'?p.ph:key==='uhPlan'?p.uh:p.uo}if(key==='excessUo'){const p=annualOutagePlan(r);return numeric(r.up)&&p.uo!==null?Math.max(0,r.up-p.uo):null}if(key==='gap')return r.valid&&numeric(r.aah)&&numeric(r.cah)?Math.max(0,r.cah-r.aah):null;if(key==='contractPo')return contractPO(r);if(key==='excessPo'){const target=contractPO(r);return numeric(r.po)&&target!==null?Math.max(0,r.po-target):null}return r[key]};
- [['PH (ชม./ปี)','ph'],['CAH','cah'],['UH แผนรวม','uhPlan'],['AAH','aah'],['POH จริง','po'],['UOH','up'],['รวมชั่วโมงจริง','reported'],['PH งวดรายงาน','reportPH'],['Unaccounted','unaccounted'],['Remaining PH','remaining'],['นอกช่วง COD','outside'],['เกิน PH','over'],['ครบ/ไม่ครบ CAH','status'],['ขาด CAH (ชม.)','gap'],['Scope งาน','scope'],['POH แผน¹','contractPo'],['UOH แผน¹','uoPlan'],['ที่มาค่าแผน','planBasis'],['POH เกินแผน?','poStatus'],['POH เกิน (ชม.)','excessPo'],['UOH เกิน (ชม.)','excessUo']].forEach(([label,key])=>{
-  const tr=element('tr'),heading=element('th',label);heading.setAttribute('scope','row');tr.append(heading);
+ const valueOf=(r,key)=>{if(!r)return null;if(['reported','reportPH','unaccounted','remaining','outside','over'].includes(key))return reportHourBalance(r)[key];if(['ph','uhPlan','uoPlan'].includes(key)){const p=annualOutagePlan(r);return key==='ph'?p.ph:key==='uhPlan'?p.uh:p.uo}if(key==='excessUo'){const p=annualOutagePlan(r);return numeric(r.up)&&p.uo!==null?Math.max(0,r.up-p.uo):null}if(key==='ratio')return r.valid&&numeric(r.cah)&&r.cah>0&&numeric(r.aah)?r.aah/r.cah*100:null;if(key==='outsideCAH')return r.valid&&numeric(r.aah)&&numeric(r.cah)?Math.max(0,r.aah-r.cah):null;if(key==='gap')return r.valid&&numeric(r.aah)&&numeric(r.cah)?Math.max(0,r.cah-r.aah):null;if(key==='contractPo')return contractPO(r);if(key==='excessPo'){const target=contractPO(r);return numeric(r.po)&&target!==null?Math.max(0,r.po-target):null}return r[key]};
+ [['PH (ชม./ปี)','ph'],['CAH เป้าหมาย','cah'],['AAH / CAH (%)','ratio'],['Outside CAH (ชม.)','outsideCAH'],['UH แผนรวม','uhPlan'],['AAH','aah'],['POH จริง','po'],['UOH','up'],['รวมชั่วโมงจริง','reported'],['PH งวดรายงาน','reportPH'],['Unaccounted','unaccounted'],['Remaining PH','remaining'],['นอกช่วง COD','outside'],['เกิน PH','over'],['ครบ/ไม่ครบ CAH','status'],['ขาด CAH (ชม.)','gap'],['Scope งาน','scope'],['POH แผน¹','contractPo'],['UOH แผน¹','uoPlan'],['ที่มาค่าแผน','planBasis'],['POH เกินแผน?','poStatus'],['POH เกิน (ชม.)','excessPo'],['UOH เกิน (ชม.)','excessUo']].forEach(([label,key])=>{
+  const tr=element('tr'),heading=element('th',label);tr.dataset.metric=key;heading.setAttribute('scope','row');tr.append(heading);
   const vals=columns.map(c=>valueOf(c.r,key)).filter(numeric),min=vals.length?Math.min(...vals):0,max=vals.length?Math.max(...vals):0;
   columns.forEach(({r,year,unit})=>{
    let value='—',state='',number=null;
    if(key==='scope')value=maintenanceFor(unit,year).map(j=>j.label).join(' · ')||'ยังไม่ระบุ';
    else if(r){
-    if(key==='planBasis'){const p=annualOutagePlan(r);value=p.status==='DOCUMENT'?'ตารางเอกสาร':p.status==='REFERENCE_DERIVED'?'คำนวณเทียบฐาน¹':p.status==='PARTIAL'?'ปี COD ไม่เต็มปี':'ยังไม่มีค่าแยก';}
+    if(key==='planBasis'){const p=annualOutagePlan(r);value=p.status==='DOCUMENT'?'ตารางเอกสาร':p.status==='REFERENCE_DERIVED'?'คำนวณเทียบฐาน¹':p.status==='DOCUMENT_REFERENCE_PRE2016'?'ตารางอ้างอิงก่อนปี 2016¹':p.status==='PARTIAL'?'ปี COD ไม่เต็มปี':'ยังไม่มีค่าแยก';}
     else if(key==='status'){if(!r.valid||!numeric(r.aah)||!numeric(r.cah))value='ไม่มีข้อมูล';else if(!r.final){value='ยังไม่ครบปี';state='partial'}else {const met=r.aah>=r.cah;value=met?'ครบ CAH':'ไม่ครบ CAH';state=met?'met':'unmet'}}
     else if(key==='poStatus'){const target=contractPO(r);if(target===null)value='—';else if(!numeric(r.po))value='ไม่มีข้อมูล';else {const over=r.po>target,derived=annualOutagePlan(r).status==='REFERENCE_DERIVED';value=over?(derived?'เกินฐานแผน¹':'เกินแผน'):r.final?(derived?'ไม่เกินฐานแผน¹':'ไม่เกินแผน'):'ยังไม่เกิน (สะสม)';state=over?'unmet':r.final?'met':'partial'}}
-    else {number=valueOf(r,key);value=number===null?'—':f(number,2)}
+    else {number=valueOf(r,key);value=number===null?'—':f(number,2)+(key==='ratio'?'%':'')}
    }
    const td=element('td',value,state);td.title=unit+' · '+year+(r&&!r.final?' · สะสม '+r.months+'/12 เดือน':'');if(['contractPo','uoPlan','excessPo','poStatus','excessUo','planBasis'].includes(key))td.title+=' · '+annualOutagePlan(r).basis;
    if(numeric(number)){const ratio=max>min?(number-min)/(max-min):max>0?.5:0,hue=['po','up','gap','excessPo','excessUo'].includes(key)?5:key==='contractPo'?38:205;td.style.backgroundColor='hsl('+hue+' 65% '+(97-ratio*22)+'%)';td.style.color=hue===5?'#762721':'#183f67';td.style.fontWeight=ratio>=.65?'700':'500';td.title+=' · สีเทียบค่าต่ำสุด–สูงสุดในแถวเดียวกัน'}
-   if(numeric(number)&&['unaccounted','remaining','outside','over'].includes(key)){td.style.backgroundColor=key==='over'&&number>0?'#fce1e2':key==='unaccounted'&&number>0?'#d9dde3':key==='remaining'&&number>0?'#e4ebf2':key==='outside'&&number>0?'#f1f3f5':'#fff';td.style.color=key==='over'&&number>0?'#a33b40':'#44546a';td.title+=' · '+PH_BALANCE_NOTE}if(impactChart&&number===0&&r?.final&&r.valid&&r.aah>=r.cah){td.style.backgroundColor='#dcf3e5';td.style.color='#23734d';td.style.fontWeight='700'}
+   if(numeric(number)&&['unaccounted','remaining','outside','over'].includes(key)){td.style.backgroundColor=key==='over'&&number>0?'#fce1e2':key==='unaccounted'&&number>0?'#d9dde3':key==='remaining'&&number>0?'#e4ebf2':key==='outside'&&number>0?'#f1f3f5':'#fff';td.style.color=key==='over'&&number>0?'#a33b40':'#44546a';td.title+=' · '+PH_BALANCE_NOTE}
    tr.append(td);
   });tr.append(element('td',''));body.append(tr);
- });table.append(body);frame.append(table);
+ });table.append(body);const tableGroups=annualTableGroups(table,columns.length+2);frame.append(tableGroups,table);
  const legend=element('div',undefined,'legend');[['AAH','#418bb4'],['Planned Outage','#d3a34b'],['Unplanned Outage','#ce6062'],...PH_BALANCE_LEGEND,['CAH (เส้นประ)','#152b42']].forEach(([name,color])=>{const item=element('span','● '+name);item.style.color=color;legend.append(item)});
  if(impactChart){table.style.marginTop='0';panel.append(frame,element('p',PH_BALANCE_NOTE,'note'));host.append(panel);return}panel.append(frame,legend,element('p',PH_BALANCE_NOTE,'note'),element('p','Heat map เทียบค่าในแถวเดียวกัน: สีเข้ม = ค่าสูง · ขาด CAH = max(CAH − AAH, 0) ปีไม่ครบเป็นยอดสะสม · PH = วันในปี × 24 · UH แผนรวม = PH − CAH · UOH แผน = UH แผนรวม − POH แผน · ¹ ตารางแยกค่าเอกสารกับค่าคำนวณเทียบฐานไว้อย่างชัดเจน · PH และ CAH ระบุ UH รวม การแยก POH/UOH ใช้ตารางอ้างอิงเพิ่มเติม (ฐาน UOH 184 หรือ 187 ชม.ตามรูปแบบ) · ค่าเทียบฐานไม่ใช่ข้อสรุป Settlement · ปี COD ไม่เทียบแผนปีเต็ม · แผนซ่อมปฏิบัติงาน 9 วันแยกจาก POH ตามตารางสัญญา · ชั่วโมงเกิน = max(จริง − แผน, 0) · Scope งานจาก EGATIF / Event · เส้นประ = CAH','note'));host.append(panel);
 }
@@ -189,3 +189,37 @@ sizing.textContent+=`.continuous-years-scroll{overflow-x:hidden;padding:12px;wid
 sizing.textContent+=`.annual-aligned-table{display:table!important;border-collapse:collapse;border-spacing:0;table-layout:fixed;width:100%;margin:0;font-size:12px}.annual-aligned-table colgroup{display:table-column-group!important}.annual-aligned-table col{display:table-column!important}.annual-aligned-table thead{display:table-header-group!important}.annual-aligned-table tbody{display:table-row-group!important}.annual-aligned-table tr{display:table-row!important}.annual-aligned-table th,.annual-aligned-table td{display:table-cell!important;box-sizing:border-box;text-align:center;padding:7px 2px;font-size:clamp(9px,.85vw,13px);line-height:1.4;border:1px solid #e1e8f1;white-space:normal!important;overflow-wrap:anywhere}.annual-aligned-table tbody th{text-align:left;padding-left:6px;background:#f3f7fb}.annual-aligned-table thead th{background:#f3f7fb}.annual-aligned-table .met{color:#16704a;background:#edf9f1}.annual-aligned-table .unmet{color:#b23d42;background:#fff0f0}.annual-aligned-table .partial{color:#76582a;background:#fff9e9}.annual-aligned-table tr>:last-child{border:0;background:transparent}`;
 document.head.append(sizing);
 if(records.length)render();
+/* Show decisions first; retain all annual details in named groups. */
+function annualTableGroups(table,columnCount){
+ const definitions=[
+  {id:'result',name:'ผล CAH',hint:'ดูว่าแต่ละปีครบเป้าหมายหรือไม่ ขาดหรือมี Outside CAH กี่ชั่วโมง',keys:['status','cah','aah','ratio','gap','outsideCAH']},
+  {id:'plan',name:'จริงเทียบแผน',hint:'เปรียบเทียบ POH / UOH จริงกับแผนในปีเดียวกัน พร้อม Scope และที่มาค่าแผน',keys:['scope','poStatus','po','contractPo','excessPo','up','uoPlan','excessUo','cah','uhPlan','planBasis']},
+  {id:'balance',name:'ตรวจสอบชั่วโมง',hint:'แยกชั่วโมงที่รายงาน ช่วงเวลาที่ใช้เทียบ และส่วนต่างที่ยังจำแนกไม่ได้',keys:['ph','reportPH','reported','aah','po','up','unaccounted','remaining','outside','over']}
+ ];
+ const body=table.tBodies[0],rows=new Map([...body.rows].map(row=>[row.dataset.metric,row]));
+ const controls=element('div',undefined,'annual-table-controls'),tabs=element('div',undefined,'annual-table-tabs'),description=element('p','','annual-table-description');
+ tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','กลุ่มข้อมูลตารางรายปี');
+ const buttons=[];
+ const choose=id=>{
+  const all=id==='all',selected=definitions.find(g=>g.id===id)||definitions[0];
+  body.replaceChildren();
+  if(all){
+   const used=new Set();
+   definitions.forEach(group=>{
+    const heading=element('tr',undefined,'annual-table-group'),cell=element('th',group.name);cell.colSpan=columnCount;cell.setAttribute('scope','rowgroup');heading.append(cell);body.append(heading);
+    group.keys.forEach(key=>{if(rows.has(key)&&!used.has(key)){body.append(rows.get(key));used.add(key)}});
+   });
+   rows.forEach((row,key)=>{if(!used.has(key))body.append(row)});
+  }else selected.keys.forEach(key=>{if(rows.has(key))body.append(rows.get(key))});
+  buttons.forEach(({button,key})=>{button.classList.toggle('active',key===id);button.setAttribute('aria-selected',String(key===id))});
+  description.textContent=all?'ข้อมูลทั้งหมด แบ่งหัวข้อผล CAH / จริงเทียบแผน / ตรวจสอบชั่วโมง':selected.hint;
+  table.setAttribute('aria-label','ตารางรายปี · '+(all?'ข้อมูลทั้งหมด':selected.name));
+ };
+ for(const group of [...definitions,{id:'all',name:'ดูทั้งหมด'}]){
+  const button=element('button',group.name);button.type='button';button.setAttribute('role','tab');button.onclick=()=>choose(group.id);buttons.push({button,key:group.id});tabs.append(button);
+ }
+ controls.append(tabs,description);choose('result');return controls;
+}
+const annualGroupStyle=element('style');annualGroupStyle.textContent=`
+.annual-table-controls{margin:12px 0 0;padding:12px 14px;background:#f5f8fc;border:1px solid #dbe5ef;border-radius:12px 12px 0 0}.annual-table-tabs{display:flex;gap:6px;flex-wrap:wrap}.annual-table-tabs button{border:1px solid #ccdae7;background:#fff;color:#365670;border-radius:8px;padding:8px 16px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.annual-table-tabs button.active{background:#173f62;color:#fff;border-color:#173f62}.annual-table-description{margin:8px 0 0;color:#61768b;font-size:12px;line-height:1.5}.annual-aligned-table{margin-top:0!important}.annual-aligned-table th,.annual-aligned-table td{font-size:clamp(10px,.78vw,13px)!important;padding:8px 4px!important;vertical-align:middle}.annual-aligned-table tbody th{color:#25445d;background:#edf3f9;font-weight:650;text-align:left}.annual-aligned-table .annual-table-group th{background:#dce8f3;color:#193d5b;text-align:left;padding:9px 12px!important;font-size:13px!important}.annual-aligned-table tbody tr[data-metric="status"] td{font-weight:700}.annual-aligned-table tbody tr[data-metric="gap"] th,.annual-aligned-table tbody tr[data-metric="outsideCAH"] th{font-weight:700}.annual-aligned-table tbody tr[data-metric="scope"] td{font-size:11px!important;line-height:1.5}.annual-aligned-table tbody tr[data-metric="planBasis"] td{font-size:10px!important;line-height:1.5}@media(max-width:760px){.annual-table-tabs button{padding:7px 10px;font-size:12px}.annual-table-controls{padding:10px}.annual-aligned-table th,.annual-aligned-table td{padding:6px 3px!important}}
+`;document.head.append(annualGroupStyle);
